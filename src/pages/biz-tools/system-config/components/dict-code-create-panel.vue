@@ -1,6 +1,7 @@
 <script setup lang="ts">
 const emit = defineEmits<{
   (e: 'render-ready'): void
+  (e: 'open-create-dialog'): void
 }>()
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
@@ -47,13 +48,28 @@ const effectiveQuerySystems = computed(() => selectedSystems.value)
 
 const filteredTableData = computed(() => {
   const normalizedKeyword = normalizeKeyword(keyword.value)
-
-  if (!normalizedKeyword) {
-    return tableData.value
-  }
+  const selectedSourceCodes = new Set(effectiveQuerySystems.value.map(normalizeKeyword))
+  const selectedSourceNames = new Set(
+    systemSources.value
+      .filter(source => selectedSourceCodes.has(normalizeKeyword(source.dictCode)))
+      .map(source => normalizeKeyword(source.dictValue))
+  )
 
   return tableData.value.filter(item => {
-    return [item.dictTypeModuleName, item.dictTypeCode, item.dictTypeName]
+    const moduleCode = normalizeKeyword(String(item.dictTypeModule || ''))
+    const moduleName = normalizeKeyword(String(item.dictTypeModuleName || ''))
+    const matchesSystemSource = !selectedSourceCodes.size
+      || selectedSourceCodes.has(moduleCode)
+      || selectedSourceNames.has(moduleName)
+    if (!matchesSystemSource) {
+      return false
+    }
+
+    if (!normalizedKeyword) {
+      return true
+    }
+
+    return [item.dictTypeModuleName, item.dictTypeModule, item.dictTypeCode, item.dictTypeName]
       .filter(Boolean)
       .some(field => (field as string).toLowerCase().includes(normalizedKeyword))
   })
@@ -129,7 +145,7 @@ const queryDictCodes = async () => {
   resetQueryResult()
 
   try {
-    // 不传系统来源参数，查询所有数据
+    // 始终查询全量数据，系统来源由前端筛选
     await dictCodeStore.getDictCodeTypeAll({
       dictTypeModule: ''
     })
@@ -150,6 +166,8 @@ const queryDictCodes = async () => {
   }
 }
 
+defineExpose({ refresh: queryDictCodes })
+
 const handleSelectionChange = (rows: DictCodeTableRow[]) => {
   selectedRows.value = JSON.parse(JSON.stringify(rows))
   setSelectionToStore(rows)
@@ -165,9 +183,8 @@ const handleCurrentPageChange = (page: number) => {
 }
 
 const handleSystemSourceClear = () => {
-  requestVersion++
-  tableLoading.value = false
-  resetQueryResult()
+  pagination.currentPage = 1
+  clearSelectionState()
 }
 
 const handleKeywordClear = () => {
@@ -287,14 +304,18 @@ onBeforeUnmount(() => {
 
           <div class="query-actions">
             <el-button type="primary" :loading="tableLoading" @click="queryDictCodes">查询可新增字典</el-button>
-            <el-button @click="selectedSystems = systemSources.map(s => s.dictCode)">全选系统</el-button>
           </div>
         </div>
 
         <div class="table-toolbar">
-          <el-button type="primary" :disabled="!selectedRows.length" @click="syncSelectedDictCodes">
-            同步选中数据字典
-          </el-button>
+          <div class="toolbar-actions">
+            <el-button type="primary" :disabled="!selectedRows.length" @click="syncSelectedDictCodes">
+              同步选中数据字典
+            </el-button>
+            <el-button type="primary" @click="emit('open-create-dialog')">
+              新增数据字典
+            </el-button>
+          </div>
           <div class="toolbar-stats">
             <span class="stat-item">当前结果: <strong>{{ filteredTableData.length }}</strong> 条</span>
             <span class="stat-divider">|</span>
@@ -319,7 +340,7 @@ onBeforeUnmount(() => {
             ref="dictCodeTableRef"
             :data="pagedTableData"
             row-key="syncKey"
-            :empty-text="effectiveQuerySystems.length ? '暂无数据字典' : '暂无可查询系统'"
+            empty-text="暂无数据字典"
             @selection-change="handleSelectionChange"
           >
             <el-table-column type="selection" width="55" :reserve-selection="true" />
@@ -539,6 +560,13 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
+  flex-wrap: wrap;
+}
+
+.toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   flex-wrap: wrap;
 }
 

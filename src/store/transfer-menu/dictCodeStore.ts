@@ -8,6 +8,33 @@ import { instance } from "@src/server/index.ts";
 import qs from "qs"
 
 /**
+ * 解析 Java 枚举常量，例如 STATUS("1", "启用")。
+ * 只收集能提取到指定参数的有效行。
+ */
+export const parseEnum = (raw: string, codeIndex = 1, valueIndex = 2): Array<{dictCode: string, dictValue: string, dictSort: number}> => {
+    const result: Array<{dictCode: string, dictValue: string, dictSort: number}> = []
+    const codePosition = Math.max(1, codeIndex) - 1
+    const valuePosition = Math.max(1, valueIndex) - 1
+
+    raw.split(/\r?\n/).forEach(line => {
+        // Java 枚举常量通常以逗号分隔，最后一项也可能使用分号。
+        const match = line.match(/^\s*[A-Z0-9_]+\s*\(([^)]*)\)\s*[,;]?\s*(?:\/\/.*)?$/i)
+        if (!match) return
+
+        const args = Array.from(match[1].matchAll(/(["'])(.*?)\1/g)).map(item => item[2])
+        if (args[codePosition] === undefined || args[valuePosition] === undefined) return
+
+        result.push({
+            dictCode: args[codePosition],
+            dictValue: args[valuePosition],
+            dictSort: result.length + 1
+        })
+    })
+
+    return result
+}
+
+/**
  * 数据字典
  */
 
@@ -271,6 +298,74 @@ export const useDictCodeStore = defineStore('dictCodeStore', {
             console.log(`更新 正式环境 数据字典配置 ===> ${codeOptions.dictTypeCode} ${codeOptions.parentDictCode ? '=>' + codeOptions.parentDictCode + '=>' : '=>'} ${codeOptions.dictCode} ===> 开始`)
             await safeAwait(instance[methods](`${url}/crm-mdm/v1/dictionary/dictdata`, codeOptions, {headers: {Jwt}}), `更新 正式环境 数据字典配置 ===> ${codeOptions.dictTypeCode}  ${codeOptions.parentDictCode ? '=>' + codeOptions.parentDictCode + '=>' : ''}  => ${codeOptions.dictCode} ===> 失败`)
             console.log(`更新 正式环境 数据字典配置 ===> ${codeOptions.dictTypeCode} ${codeOptions.parentDictCode ? '=>' + codeOptions.parentDictCode + '=>' : '=>'} => ${codeOptions.dictCode} ===> 结束`)
+        },
+
+        /**
+         * 在测试环境新增字典类型及其枚举项。
+         * 已存在的类型只新增字典项，不重复创建类型。
+         */
+        async createDictCodeFromEnum(dictTypeCode: string, raw: string, codeIndex = 1, valueIndex = 2, dictTypeModule = '') {
+            const items = parseEnum(raw, codeIndex, valueIndex)
+            if (!items.length) {
+                throw new Error('未解析到有效的枚举数据，请检查输入格式')
+            }
+
+            const {url, Jwt} = useServeStore().getServeDetails('test')
+            const headers = {Jwt}
+            const ensureResponse = (response: any, message: string) => {
+                if (!response || response.data?.success === false) {
+                    throw new Error(response?.data?.errorMsg || response?.data?.message || message)
+                }
+                return response
+            }
+            const query = qs.stringify({dictTypeCode, page: 1, size: 30, pageNum: 1, pageSize: 30})
+            const typeResponse = ensureResponse(
+                await instance.get(`${url}/crm-mdm/v1/dictionary/dicttype/findByConditions?${query}`, {headers}),
+                '查询数据字典类型失败'
+            )
+            const records = typeResponse.data?.result?.records || []
+            let dictType = records.find((item: DictCode) => item.dictTypeCode === dictTypeCode) as DictCode | undefined
+
+            if (!dictType) {
+                if (!dictTypeModule.trim()) {
+                    throw new Error('数据字典类型不存在，请先选择系统来源后再创建类型')
+                }
+
+                const typePayload: DictCode = {
+                    dictTypeCode,
+                    dictTypeDesc: null,
+                    dictTypeModule: dictTypeModule.trim(),
+                    dictTypeModuleName: null,
+                    dictTypeName: dictTypeCode,
+                    enableStatus: '1',
+                    remark: null,
+                    tenantCode: ''
+                }
+                const createdType = ensureResponse(
+                    await instance.post(`${url}/crm-mdm/v1/dictionary/dicttype`, typePayload, {headers}),
+                    '新增数据字典类型失败'
+                )
+                dictType = createdType.data?.result || typePayload
+            }
+
+            await Promise.all(items.map(item => {
+                const payload: DictCodeOptions = {
+                    path: dictTypeCode,
+                    dictCode: item.dictCode,
+                    dictDesc: null,
+                    dictSort: item.dictSort,
+                    dictTypeCode,
+                    dictValue: item.dictValue,
+                    ext1: '',
+                    ext2: '',
+                    parentDictCode: ''
+                }
+                return instance.post(`${url}/crm-mdm/v1/dictionary/dictdata`, payload, {headers}).then(response => {
+                    return ensureResponse(response, `新增字典项 ${item.dictCode} 失败`)
+                })
+            }))
+
+            return {dictType, items}
         },
 
         /**

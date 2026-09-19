@@ -1,8 +1,13 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, computed, ref } from 'vue'
+import { onBeforeUnmount, onMounted, computed, ref, reactive } from 'vue'
+import { ElMessage } from 'element-plus'
 
 import DictCodeCreatePanel from "./dict-code-create-panel.vue"
 import DictCodeUpdatePanel from "./dict-code-update-panel.vue"
+import { useDictCodeStore } from "@src/store/transfer-menu"
+import { parseEnum } from "@src/store/transfer-menu/dictCodeStore.ts"
+import { instance } from "@src/server/index.ts"
+import { useServeStore } from "@src/store/serveStoreState.ts"
 
 type DictCodeTab = 'add-dict' | 'update-dict'
 
@@ -26,6 +31,32 @@ const tabList: DictCodeTabItem[] = [
 ]
 
 const activeTab = ref<DictCodeTab>('add-dict')
+const dictCodeStore = useDictCodeStore()
+const serveStore = useServeStore()
+const createPanelRef = ref<InstanceType<typeof DictCodeCreatePanel> | null>(null)
+const updatePanelRef = ref<InstanceType<typeof DictCodeUpdatePanel> | null>(null)
+const createDialogVisible = ref(false)
+const createSubmitting = ref(false)
+const createForm = reactive({
+  dictTypeModule: '',
+  dictTypeCode: '',
+  raw: '',
+  codeIndex: 1,
+  valueIndex: 2
+})
+const systemSourceOptions = ref<Array<{dictCode: string, dictValue: string}>>([])
+const systemSourceLoading = ref(false)
+const dictTypeOptions = computed(() => dictCodeStore.dictCodeOfTest.map(item => ({
+  code: item.dictTypeCode,
+  name: item.dictTypeName || item.dictTypeCode
+})))
+const parsedEnumText = computed(() => {
+  if (!createForm.raw.trim()) {
+    return ''
+  }
+
+  return JSON.stringify(parseEnum(createForm.raw, createForm.codeIndex, createForm.valueIndex), null, 2)
+})
 const loadedTabs = ref<Record<DictCodeTab, boolean>>({
   'add-dict': true,
   'update-dict': false
@@ -93,6 +124,72 @@ const switchTab = (tab: DictCodeTab) => {
   mountTabAfterPaint(tab)
 }
 
+const openCreateDialog = async () => {
+  createDialogVisible.value = true
+  if (!systemSourceOptions.value.length && !systemSourceLoading.value) {
+    systemSourceLoading.value = true
+    try {
+      const { Jwt, url } = serveStore.getServeDetails('test')
+      const response = await instance.get(`${url}/crm-mdm/v1/dictionary/dictdata/findContainExtendByConditions?dictTypeCode=module_group&pageSize=50`, {
+        headers: { Jwt }
+      })
+      systemSourceOptions.value = response.data?.result || []
+    } catch (error) {
+      console.error('加载系统来源失败', error)
+    } finally {
+      systemSourceLoading.value = false
+    }
+  }
+  if (!dictCodeStore.dictCodeOfTest.length) {
+    try {
+      await dictCodeStore.getDictCodeTypeAll({dictTypeModule: ''})
+    } catch (error) {
+      console.error('加载数据字典类型失败', error)
+    }
+  }
+}
+
+const resetCreateForm = () => {
+  createForm.dictTypeModule = ''
+  createForm.dictTypeCode = ''
+  createForm.raw = ''
+  createForm.codeIndex = 1
+  createForm.valueIndex = 2
+}
+
+const submitCreateForm = async () => {
+  const dictTypeModule = createForm.dictTypeModule.trim()
+  const dictTypeCode = createForm.dictTypeCode.trim()
+  if (!dictTypeCode) {
+    ElMessage.warning('请输入或选择数据字典类型编码')
+    return
+  }
+  if (!createForm.raw.trim()) {
+    ElMessage.warning('请输入后端枚举内容')
+    return
+  }
+  if (!Number.isInteger(createForm.codeIndex) || createForm.codeIndex < 1 || !Number.isInteger(createForm.valueIndex) || createForm.valueIndex < 1) {
+    ElMessage.warning('参数序号必须是大于等于 1 的整数')
+    return
+  }
+
+  createSubmitting.value = true
+  try {
+    await dictCodeStore.createDictCodeFromEnum(dictTypeCode, createForm.raw, createForm.codeIndex, createForm.valueIndex, dictTypeModule)
+    ElMessage.success('数据字典新增完成')
+    createDialogVisible.value = false
+    resetCreateForm()
+    await Promise.all([
+      createPanelRef.value?.refresh?.(),
+      updatePanelRef.value?.refresh?.()
+    ])
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : '数据字典新增失败')
+  } finally {
+    createSubmitting.value = false
+  }
+}
+
 onMounted(() => {
   // 初始化
 })
@@ -115,9 +212,7 @@ onBeforeUnmount(() => {
         <p class="panel-kicker">Dictionary Code</p>
         <h2>数据字典</h2>
       </div>
-      <p class="panel-tip">
-        查询测试环境数据字典并同步到正式环境。
-      </p>
+      <p class="panel-tip">查询测试环境数据字典并同步到正式环境。</p>
     </div>
 
     <div class="panel-tabs">
@@ -163,14 +258,93 @@ onBeforeUnmount(() => {
 
       <div class="tab-pane-host" :class="{ 'is-hidden': tabRenderLoading }">
         <div v-if="loadedTabs['add-dict']" v-show="activeTab === 'add-dict'">
-          <DictCodeCreatePanel @render-ready="handleTabReady('add-dict')" />
+          <DictCodeCreatePanel ref="createPanelRef" @render-ready="handleTabReady('add-dict')" @open-create-dialog="openCreateDialog" />
         </div>
 
         <div v-if="loadedTabs['update-dict']" v-show="activeTab === 'update-dict'">
-          <DictCodeUpdatePanel @render-ready="handleTabReady('update-dict')" />
+          <DictCodeUpdatePanel ref="updatePanelRef" @render-ready="handleTabReady('update-dict')" />
         </div>
       </div>
     </div>
+
+    <el-dialog
+      v-model="createDialogVisible"
+      title="新增数据字典"
+      width="900px"
+      destroy-on-close
+      @closed="resetCreateForm"
+    >
+      <el-form class="create-form" label-position="left" label-width="160px" @submit.prevent="submitCreateForm">
+        <div class="create-form-grid">
+          <el-form-item label="系统来源" class="dict-type-form-item">
+            <el-select
+              v-model="createForm.dictTypeModule"
+              filterable
+              clearable
+              :loading="systemSourceLoading"
+              class="dialog-field"
+              placeholder="请选择或输入系统来源"
+            >
+              <el-option
+                v-for="item in systemSourceOptions"
+                :key="item.dictCode"
+                :label="`${item.dictCode}${item.dictValue ? `（${item.dictValue}）` : ''}`"
+                :value="item.dictCode"
+              />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="数据字典类型编码" required class="dict-type-form-item">
+            <el-select
+              v-model="createForm.dictTypeCode"
+              filterable
+              allow-create
+              default-first-option
+              clearable
+              class="dialog-field"
+              placeholder="请选择或输入类型编码"
+            >
+              <el-option
+                v-for="item in dictTypeOptions"
+                :key="item.code"
+                :label="`${item.code}${item.name && item.name !== item.code ? `（${item.name}）` : ''}`"
+                :value="item.code"
+              />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="code 参数序号" required>
+            <el-input-number v-model="createForm.codeIndex" :min="1" :precision="0" controls-position="right" class="dialog-field" />
+          </el-form-item>
+          <el-form-item label="value 参数序号" required>
+            <el-input-number v-model="createForm.valueIndex" :min="1" :precision="0" controls-position="right" class="dialog-field" />
+          </el-form-item>
+          <el-form-item label="后端枚举内容" required class="enum-form-item">
+            <el-input
+              v-model="createForm.raw"
+              type="textarea"
+              :rows="12"
+              resize="vertical"
+              class="dialog-field"
+              placeholder="例如：每行一个枚举常量，如 ENABLED(编码, 描述)"
+            />
+          </el-form-item>
+          <el-form-item label="解析结果" class="enum-form-item">
+            <el-input
+              :model-value="parsedEnumText"
+              type="textarea"
+              :rows="8"
+              resize="vertical"
+              readonly
+              class="dialog-field parsed-enum-field"
+              placeholder="输入枚举内容后，这里会显示解析出的对象集合"
+            />
+          </el-form-item>
+        </div>
+      </el-form>
+      <template #footer>
+        <el-button @click="createDialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="createSubmitting" @click="submitCreateForm">提交</el-button>
+      </template>
+    </el-dialog>
   </section>
 </template>
 
@@ -210,6 +384,39 @@ onBeforeUnmount(() => {
   line-height: 1.6;
   color: #5d697f;
   max-width: 480px;
+}
+
+.dialog-field {
+  width: 100%;
+}
+
+.create-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 16px;
+}
+
+.create-form-grid :deep(.el-form-item) {
+  min-width: 0;
+}
+
+.create-form-grid :deep(.el-form-item__label) {
+  justify-content: flex-start;
+  padding-right: 10px;
+  white-space: nowrap;
+}
+
+.enum-form-item {
+  grid-column: 1 / -1;
+}
+
+.dict-type-form-item {
+  grid-column: 1 / -1;
+}
+
+.parsed-enum-field :deep(textarea) {
+  font-family: Consolas, "Courier New", monospace;
+  background: #f8fafc;
 }
 
 .panel-tabs {
@@ -380,6 +587,10 @@ onBeforeUnmount(() => {
     max-width: none;
   }
 
+  .create-form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .panel-tabs {
     width: 100%;
     overflow-x: auto;
@@ -396,6 +607,14 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 560px) {
+  .create-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .enum-form-item {
+    grid-column: auto;
+  }
+
   .tab-button {
     flex-basis: 100%;
   }

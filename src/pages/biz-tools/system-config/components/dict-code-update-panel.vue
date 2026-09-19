@@ -148,6 +148,8 @@ const queryDictCodes = async () => {
   }
 }
 
+defineExpose({ refresh: queryDictCodes })
+
 const handleSelectionChange = (rows: DictCodeTableRow[]) => {
   selectedRows.value = JSON.parse(JSON.stringify(rows))
   setSelectionToStore(rows)
