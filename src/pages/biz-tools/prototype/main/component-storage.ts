@@ -14,7 +14,8 @@ import type {
 export const createLocalComponentData = (
   component: CanvasComponent,
   menu: MenuItem,
-  pageId: string
+  pageId: string,
+  sortIndex = 0
 ): LocalComponentData => {
   const now = new Date().toISOString()
   const componentId = component.componentId || `comp_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`
@@ -26,7 +27,7 @@ export const createLocalComponentData = (
     componentType: component.type,
     componentName: component.name,
     canvasConfig: component.config as CanvasComponentConfig,
-    sortIndex: 0,
+    sortIndex,
     visible: true,
     createdAt: now,
     updatedAt: now

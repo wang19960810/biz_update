@@ -135,18 +135,21 @@ const handleDragStart = (event: DragEvent, comp: ComponentPaletteItem) => {
 // 点击卡片时，列表走配置弹窗，按钮和自定义表头直接创建默认组件。
 const handleItemClick = (type: CanvasComponentType) => {
   if (type === 'table') {
-    openTableConfig()
+    openTableConfig('click')
     return
   }
 
   emit('create', {
     type,
-    config: createDefaultComponentConfig(type)
+    config: createDefaultComponentConfig(type),
+    source: 'click'
   })
 }
 
 // 列表组件配置弹窗的显示状态。
 const tableConfigVisible = ref(false)
+// 记录列表配置弹窗是由点击打开还是由拖拽打开，确认时沿用这个来源。
+const tableConfigSource = ref<ComponentCreatePayload['source']>('click')
 // 列表配置表单实例，预留给后续统一校验逻辑。
 const tableFormRef = ref<any>(null)
 
@@ -203,7 +206,8 @@ const confirmTableConfig = () => {
     config: {
       selectionMode: tableConfig.selectionMode,
       columns: tableConfig.columns.map(column => ({ ...column }))
-    }
+    },
+    source: tableConfigSource.value
   })
 
   tableConfigVisible.value = false
@@ -211,7 +215,8 @@ const confirmTableConfig = () => {
 }
 
 // 打开列表配置弹窗，作为中央画布接收拖拽后的配置入口。
-const openTableConfig = () => {
+const openTableConfig = (source: ComponentCreatePayload['source'] = 'click') => {
+  tableConfigSource.value = source
   resetTableConfig()
   tableConfigVisible.value = true
 }
@@ -225,8 +230,8 @@ defineExpose({
 .component-palette {
   display: flex;
   flex-direction: column;
-  flex: 0 0 240px;
-  min-width: 240px;
+  flex: 0 0 227px;
+  min-width: 227px;
   min-height: 0;
   height: 100%;
   background: #fff;
@@ -237,8 +242,8 @@ defineExpose({
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 52px;
-  padding: 0 16px;
+  min-height: 34px;
+  padding: 16px 16px 12px;
   border-bottom: 1px solid #e8ecf1;
 }
 
@@ -262,13 +267,12 @@ defineExpose({
 
 .component-item {
   display: flex;
-  min-height: 92px;
   align-items: center;
   justify-content: center;
   flex-direction: column;
   gap: 8px;
   padding: 12px 8px;
-  background: #f7f9fc;
+  /* background: #f7f9fc; */
   border: 1px solid #e8ecf1;
   border-radius: 6px;
   cursor: grab;

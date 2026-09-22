@@ -102,9 +102,12 @@ export type CanvasComponentConfig =
 /**
  * 组件面板提交给画布的创建数据。
  */
+export type ComponentCreateSource = 'click' | 'drop'
+
 export interface ComponentCreatePayload {
   type: CanvasComponentType // 要创建的组件类型。
   config: CanvasComponentConfig // 组件初始配置。
+  source: ComponentCreateSource // 标记组件来自点击新增还是拖拽放置。
 }
 
 /**

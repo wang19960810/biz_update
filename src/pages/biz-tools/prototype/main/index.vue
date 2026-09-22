@@ -62,7 +62,7 @@
         @click="handleCanvasAreaClick"
         @drop.prevent="handleCanvasDrop"
       >
-        <div v-if="showCanvas" class="canvas-content">
+        <div v-if="showCanvas" ref="canvasContentRef" class="canvas-content">
           <div v-if="!currentCanvasComponents.length" class="drop-placeholder">
             <el-icon :size="42">
               <component :is="icons.Plus" />
@@ -71,67 +71,81 @@
             <span>从左侧选择组件，拖入后开始编辑属性</span>
           </div>
 
-          <div
-            v-for="component in currentCanvasComponents"
-            :key="component.id"
-            class="canvas-component-card"
-            :data-component-id="component.id"
-            :class="{ 'is-selected': selectedCanvasComponent?.id === component.id }"
-            @click="handleCanvasComponentClick(component.id)"
-          >
-            <template v-if="component.type === 'table'">
-              <el-table
-                :data="getPreviewRows(component)"
-                border
-                stripe
-                size="small"
-                class="canvas-table"
-                @header-click="handleTableHeaderClick(component, $event)"
-              >
-                <el-table-column
-                  v-if="getTableSelectionMode(component) !== 'none'"
-                  type="selection"
-                  width="48"
-                />
-                <el-table-column
-                  v-for="column in getVisibleTableColumns(component)"
-                  :key="column.prop"
-                  :prop="column.prop"
-                  :label="column.label"
-                  :width="column.width"
-                  :min-width="column.minWidth"
-                  :fixed="column.fixed || undefined"
-                />
-              </el-table>
-            </template>
+          <template v-for="(component, index) in currentCanvasComponents" :key="component.id">
+            <!-- 插入线直接放在目标卡片前面，实时反馈组件最终会落在哪个位置。 -->
+            <div
+              v-if="shouldShowDropIndicator(index)"
+              class="drop-indicator"
+              aria-hidden="true"
+            />
 
-            <template v-else-if="component.type === 'button'">
-              <div class="button-preview">
-                <el-button
-                  v-for="btn in getButtonItems(component)"
-                  :key="btn.buttonCode"
+            <div
+              class="canvas-component-card"
+              :data-component-id="component.id"
+              :class="{ 'is-selected': selectedCanvasComponent?.id === component.id }"
+              @click="handleCanvasComponentClick(component.id)"
+            >
+              <template v-if="component.type === 'table'">
+                <el-table
+                  :data="getPreviewRows(component)"
+                  border
+                  stripe
                   size="small"
-                  :type="btn.buttonType === 'primary' ? 'primary' : 'default'"
+                  class="canvas-table"
+                  @header-click="handleTableHeaderClick(component, $event)"
                 >
-                  {{ btn.buttonName }}
-                </el-button>
-              </div>
-            </template>
+                  <el-table-column
+                    v-if="getTableSelectionMode(component) !== 'none'"
+                    type="selection"
+                    width="48"
+                  />
+                  <el-table-column
+                    v-for="column in getVisibleTableColumns(component)"
+                    :key="column.prop"
+                    :prop="column.prop"
+                    :label="column.label"
+                    :width="column.width"
+                    :min-width="column.minWidth"
+                    :fixed="column.fixed || undefined"
+                  />
+                </el-table>
+              </template>
 
-            <template v-else>
-              <div class="header-preview">
-                <div class="header-preview-main">
-                  <strong>{{ getHeaderTitle(component) }}</strong>
-                  <p>{{ getHeaderDescription(component) }}</p>
+              <template v-else-if="component.type === 'button'">
+                <div class="button-preview">
+                  <el-button
+                    v-for="btn in getButtonItems(component)"
+                    :key="btn.buttonCode"
+                    size="small"
+                    :type="btn.buttonType === 'primary' ? 'primary' : 'default'"
+                  >
+                    {{ btn.buttonName }}
+                  </el-button>
                 </div>
-                <div class="header-preview-stats">
-                  <span v-for="stat in getHeaderStats(component)" :key="stat.label" class="header-stat">
-                    {{ stat.label }} <strong>{{ stat.value }}</strong>
-                  </span>
+              </template>
+
+              <template v-else>
+                <div class="header-preview">
+                  <div class="header-preview-main">
+                    <strong>{{ getHeaderTitle(component) }}</strong>
+                    <p>{{ getHeaderDescription(component) }}</p>
+                  </div>
+                  <div class="header-preview-stats">
+                    <span v-for="stat in getHeaderStats(component)" :key="stat.label" class="header-stat">
+                      {{ stat.label }} <strong>{{ stat.value }}</strong>
+                    </span>
+                  </div>
                 </div>
-              </div>
-            </template>
-          </div>
+              </template>
+            </div>
+          </template>
+
+          <!-- 最后一个位置没有后置卡片，需要单独渲染插入线。 -->
+          <div
+            v-if="shouldShowDropIndicator(currentCanvasComponents.length)"
+            class="drop-indicator"
+            aria-hidden="true"
+          />
         </div>
         <div v-else class="empty-placeholder">
           <el-icon :size="80" color="#8a94a6">
@@ -196,20 +210,28 @@ const icons = {
 const deviceType = ref('pc')
 // 左上角树面板的折叠状态。
 const treeCollapsed = ref(false)
+// 组件面板实例，用于打开列表配置弹窗。
 const componentPaletteRef = ref<InstanceType<typeof ComponentPalette> | null>(null)
 // 当前选中的菜单节点。
 const selectedMenu = ref<MenuItem | null>(null)
 // 当前页面的画布组件，按菜单 ID 分组，切换菜单时不会丢失本次编辑结果。
 const canvasComponentsByMenu = reactive<Record<string, CanvasComponent[]>>({})
+// 按菜单记录当前选中的组件 ID，切换菜单后可以恢复选中状态。
 const selectedComponentIdByMenu = reactive<Record<string, string>>({})
 // 按组件实例记录当前选中的列表列，画布表头和右侧属性面板共用这个状态。
 const selectedTableColumnIndexByComponent = reactive<Record<string, number>>({})
+// 右侧属性面板的折叠状态。
 const propertyPanelCollapsed = ref(false)
+// 是否正在把组件拖入当前画布。
 const canvasDragActive = ref(false)
+// 当前保存请求是否正在执行。
 const saving = ref(false)
+// 已经加载过页面数据的页面 ID，避免重复请求。
 const loadedPageIds = new Set<string>()
 // 当前一次拖拽在画布中的目标插入位置；配置弹窗确认后仍使用这个位置。
 const pendingComponentInsertIndex = ref<number | null>(null)
+// 画布 DOM 引用，用于读取卡片的真实屏幕位置。
+const canvasContentRef = ref<HTMLElement | null>(null)
 
 // 页面 ID 由服务端按菜单编码生成；已有数据库映射优先使用 pageId。
 const resolvePageId = (menu: MenuItem) => {
@@ -229,6 +251,8 @@ const resolvePageId = (menu: MenuItem) => {
 const handleMenuSelect = (menu: MenuItem | null) => {
   selectedMenu.value = menu
   propertyPanelCollapsed.value = false
+  pendingComponentInsertIndex.value = null
+  canvasDragActive.value = false
 
   // 切换菜单时，如果当前菜单还没有加载组件，尝试从数据库恢复。
   // 菜单节点本身没有页面数据，只有页面、列表、表单才需要加载画布。
@@ -345,23 +369,34 @@ const isCanvasTargetMenu = (menu: MenuItem | null) => {
   return menu?.builderType === 'list' || menu?.builderType === 'form'
 }
 
-// 根据拖拽鼠标的纵坐标计算组件应插入的数组下标。
+// 按画布中卡片从上到下的实际位置计算组件应插入的数组下标。
 const resolveComponentInsertIndex = (event: DragEvent) => {
-  const target = (event.target as HTMLElement | null)?.closest('.canvas-component-card')
+  const cards = Array.from(
+    canvasContentRef.value?.querySelectorAll<HTMLElement>('.canvas-component-card') || []
+  )
 
-  if (!target) {
-    return currentCanvasComponents.value.length
+  if (!cards.length) {
+    return 0
   }
 
-  const componentId = target.getAttribute('data-component-id')
-  const targetIndex = currentCanvasComponents.value.findIndex(item => item.id === componentId)
+  // 使用 clientY 和 getBoundingClientRect 都基于视口坐标，画布滚动后仍能得到一致结果。
+  for (const [index, card] of cards.entries()) {
+    const rect = card.getBoundingClientRect()
 
-  if (targetIndex < 0) {
-    return currentCanvasComponents.value.length
+    if (event.clientY < rect.top + rect.height / 2) {
+      return index
+    }
   }
 
-  const rect = target.getBoundingClientRect()
-  return event.clientY < rect.top + rect.height / 2 ? targetIndex : targetIndex + 1
+  // 鼠标落在所有卡片中线之后时，组件应追加到列表末尾。
+  return cards.length
+}
+
+// 只在拖拽中的目标下标与当前插入槽位一致时显示落点提示。
+const shouldShowDropIndicator = (index: number) => {
+  return canvasDragActive.value
+    && pendingComponentInsertIndex.value === index
+    && currentCanvasComponents.value.length > 0
 }
 
 // 处理组件拖入画布上方的视觉状态，并实时记录预计插入位置。
@@ -380,6 +415,7 @@ const handleCanvasDragLeave = (event: DragEvent) => {
   }
 
   canvasDragActive.value = false
+  pendingComponentInsertIndex.value = null
 }
 
 // 接收组件面板拖拽，列表需要先经过配置弹窗再创建实例。
@@ -389,22 +425,25 @@ const handleCanvasDrop = (event: DragEvent) => {
   const componentType = event.dataTransfer?.getData('component-type')
 
   if (componentType !== 'table' && componentType !== 'button' && componentType !== 'custom-header') {
+    pendingComponentInsertIndex.value = null
     return
   }
 
   if (!isCanvasTargetMenu(selectedMenu.value)) {
+    pendingComponentInsertIndex.value = null
     ElMessage.warning('请先选择列表或表单节点')
     return
   }
 
   if (componentType === 'table') {
-    componentPaletteRef.value?.openTableConfig()
+    componentPaletteRef.value?.openTableConfig('drop')
     return
   }
 
   handleComponentCreate({
     type: componentType as CanvasComponentType,
-    config: createDefaultComponentConfig(componentType as CanvasComponentType)
+    config: createDefaultComponentConfig(componentType as CanvasComponentType),
+    source: 'drop'
   })
 }
 
@@ -425,7 +464,7 @@ const handleComponentCreate = (payload: ComponentCreatePayload) => {
     config: payload.config
   }
 
-  const insertIndex = pendingComponentInsertIndex.value == null
+  const insertIndex = payload.source !== 'drop' || pendingComponentInsertIndex.value == null
     ? components.length
     : Math.max(0, Math.min(pendingComponentInsertIndex.value, components.length))
 
@@ -523,8 +562,8 @@ const saveComponents = async () => {
   saving.value = true
 
   try {
-    const localData = components.map(comp =>
-      createLocalComponentData(comp, menu, pageId)
+    const localData = components.map((comp, index) =>
+      createLocalComponentData(comp, menu, pageId, index)
     )
 
     await savePageBuilderPageData(pageId, {
@@ -709,6 +748,15 @@ const showPropertyPanel = computed(() => {
   flex-direction: column;
   justify-content: flex-start;
   gap: 16px;
+}
+
+/* 拖拽组件的预期落点，使用独立槽位避免改变现有卡片尺寸。 */
+.drop-indicator {
+  flex: 0 0 4px;
+  min-height: 4px;
+  border-radius: 999px;
+  background: #1677ff;
+  box-shadow: 0 0 0 3px rgba(22, 119, 255, 0.12);
 }
 
 .drop-placeholder {
