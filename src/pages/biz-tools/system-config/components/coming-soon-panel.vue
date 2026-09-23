@@ -19,7 +19,7 @@ const transferMenuGlobalStore = useTransferMenuGlobalStore()
 
 // 面板类型与菜单筛选条件
 const isPageLayoutPanel = computed(() => props.panelType === 'page-layout')
-const testSearchMenuName = ref<string>('')
+const prodSearchMenuName = ref<string>('')
 const activeMenuCode = ref<string>('')
 const currentMenuName = ref<string>('')
 
@@ -77,19 +77,19 @@ const filterMenuTree = (menus: MenuItem[], keyword: string): MenuItem[] => {
 }
 
 // 左侧菜单树、右侧页面配置列表，以及当前勾选项编码展示
-const testMenuList = computed(() => filterMenuTree(menuStore.menuListDataTest, testSearchMenuName.value))
+const prodMenuList = computed(() => filterMenuTree(menuStore.menuListPro, prodSearchMenuName.value))
 const pageConfigList = computed(() => pageConfigStore.pageOptionTest)
 const selectedPageConfigCodes = computed(() => selectedPageConfigs.value.map(item => item.functionCode))
 
-// 页面配置面板先读取测试环境菜单树，再从当前菜单下选择页面配置同步到正式环境
+// 页面配置面板先读取正式环境菜单树，再从当前菜单编码查询测试环境页面配置并同步到正式环境
 const ensureMenuData = async () => {
-  if (!menuStore.menuListDataTest.length) {
-    menuStore.menuListDataTest = await menuStore.fetchMenu('test')
+  if (!menuStore.menuListPro.length) {
+    menuStore.menuListPro = await menuStore.fetchMenu('prod')
   }
 }
 
 const loadMenuDataIfNeeded = async () => {
-  if (menuStore.menuListDataTest.length || menuDataLoading.value) {
+  if (menuStore.menuListPro.length || menuDataLoading.value) {
     return
   }
 
@@ -115,7 +115,7 @@ const setCurrentMenu = (menu: MenuItem) => {
   menuStore.selectedMenuTest = [JSON.parse(JSON.stringify(menu))]
 }
 
-// 点击测试环境菜单后，只查询测试环境页面配置
+// 点击正式环境菜单后，仍只查询测试环境页面配置
 // 正式环境是否已存在，放到执行同步时再判断，避免列表查询阶段额外增加请求压力
 const loadPageConfigsByMenu = async (menu: MenuItem) => {
   const requestVersion = ++pageConfigRequestVersion
@@ -292,7 +292,7 @@ onBeforeUnmount(() => {
         <h2>{{ title }}</h2>
       </div>
       <p class="workspace-tip">
-        左侧为测试环境菜单树，点击菜单后只查询测试环境页面配置；右侧勾选需要同步的页面配置后，再判断正式环境是更新还是新增，并同步字段明细。
+        左侧为正式环境菜单树，点击菜单后只查询测试环境页面配置；右侧勾选需要同步的页面配置后，再判断正式环境是更新还是新增，并同步字段明细。
       </p>
     </div>
 
@@ -301,7 +301,7 @@ onBeforeUnmount(() => {
         <div class="left-content">
           <div class="search-box">
             <el-input
-              v-model="testSearchMenuName"
+              v-model="prodSearchMenuName"
               class="input-box"
               type="text"
               placeholder="请输入菜单名称或编码"
@@ -309,7 +309,7 @@ onBeforeUnmount(() => {
             />
           </div>
 
-          <!-- 测试环境菜单树：点击菜单后加载该菜单下的测试页面配置 -->
+          <!-- 正式环境菜单树：点击菜单后加载该菜单下的测试页面配置 -->
           <div v-if="showMenuTableSkeleton" class="table-skeleton" aria-hidden="true">
             <div v-for="item in 7" :key="`menu-skeleton-${item}`" class="skeleton-row menu-skeleton-row">
               <div class="skeleton-block skeleton-cell medium"></div>
@@ -320,11 +320,11 @@ onBeforeUnmount(() => {
 
           <el-table
             v-else
-            :data="testMenuList"
+            :data="prodMenuList"
             :tree-props="{ checkStrictly: false }"
             row-key="id"
-            :default-expand-all="Boolean(testSearchMenuName)"
-            :empty-text="testSearchMenuName ? '暂无匹配菜单' : '暂无数据'"
+            :default-expand-all="Boolean(prodSearchMenuName)"
+            :empty-text="prodSearchMenuName ? '暂无匹配菜单' : '暂无数据'"
             highlight-current-row
             :current-row-key="activeMenuCode"
             @row-click="handleMenuRowClick"
@@ -501,7 +501,7 @@ onBeforeUnmount(() => {
 }
 
 .workspace-body .left-content::before {
-  content: "TEST MENU";
+  content: "PROD MENU";
   color: #0f766e;
   background: rgba(20, 184, 166, 0.12);
 }
