@@ -369,6 +369,96 @@ export const useDictCodeStore = defineStore('dictCodeStore', {
         },
 
         /**
+         * 在测试环境复制一个完整的数据字典类型及其字典项。
+         * @param sourceDictTypeCode 源字典类型编码
+         * @param targetDictTypeCode 新字典类型编码
+         * @param targetDictTypeName 新字典类型名称
+         * @param targetDictTypeModule 新字典所属系统编码
+         */
+        async copyDictCode(sourceDictTypeCode: string, targetDictTypeCode: string, targetDictTypeName: string, targetDictTypeModule: string) {
+            // 统一清理表单首尾空格，后续请求只使用规范化后的业务字段。
+            const sourceCode = sourceDictTypeCode.trim()
+            const targetCode = targetDictTypeCode.trim()
+            const targetName = targetDictTypeName.trim()
+            const targetModule = targetDictTypeModule.trim()
+
+            if (!sourceCode || !targetCode || !targetName || !targetModule) {
+                throw new Error('源数据字典、类型编码、类型名称和系统来源均不能为空')
+            }
+            if (sourceCode === targetCode) {
+                throw new Error('新类型编码不能与源类型编码相同')
+            }
+
+            const {url, Jwt} = useServeStore().getServeDetails('test')
+            const headers = {Jwt}
+            // 业务接口即使返回 HTTP 200，也可能通过 success=false 表示失败。
+            const ensureResponse = (response: any, message: string) => {
+                if (!response || response.data?.success === false) {
+                    throw new Error(response?.data?.errorMsg || response?.data?.message || message)
+                }
+                return response
+            }
+            // 精确查询单个类型，避免接口模糊匹配导致误判。
+            const queryType = async (dictTypeCode: string) => {
+                const query = qs.stringify({dictTypeCode, page: 1, size: 30, pageNum: 1, pageSize: 30})
+                const response = ensureResponse(
+                    await instance.get(`${url}/crm-mdm/v1/dictionary/dicttype/findByConditions?${query}`, {headers}),
+                    `查询数据字典类型 ${dictTypeCode} 失败`
+                )
+                return (response.data?.result?.records || []).find((item: DictCode) => item.dictTypeCode === dictTypeCode) as DictCode | undefined
+            }
+
+            // 创建前校验源类型存在且目标编码未占用，防止产生重复类型。
+            const sourceType = await queryType(sourceCode)
+            if (!sourceType) {
+                throw new Error(`源数据字典 ${sourceCode} 不存在`)
+            }
+            if (await queryType(targetCode)) {
+                throw new Error(`类型编码 ${targetCode} 已存在，请更换后重试`)
+            }
+
+            const typePayload: DictCode = {
+                dictTypeCode: targetCode,
+                dictTypeDesc: sourceType.dictTypeDesc,
+                dictTypeModule: targetModule,
+                dictTypeModuleName: null,
+                dictTypeName: targetName,
+                enableStatus: sourceType.enableStatus,
+                remark: sourceType.remark,
+                tenantCode: sourceType.tenantCode || ''
+            }
+            ensureResponse(
+                await instance.post(`${url}/crm-mdm/v1/dictionary/dicttype`, typePayload, {headers}),
+                '新增目标数据字典类型失败'
+            )
+
+            // 类型创建成功后查询源明细树，再展开为父节点优先的新增顺序。
+            const detailQuery = qs.stringify({dictTypeCode: sourceCode, page: 1, size: 10000, pageNum: 1, pageSize: 10000})
+            const detailResponse = ensureResponse(
+                await instance.get(`${url}/crm-mdm/v1/dictionary/dictdata/findTreeByDictTypeCode?${detailQuery}`, {headers}),
+                '查询源数据字典详情失败'
+            )
+            const sourceItems = this.flattenTreeFlatMapDictCodeOption(detailResponse.data?.result?.records || [])
+
+            // 逐项串行新增，保证子节点提交前其父节点已经存在。
+            for (const sourceItem of sourceItems) {
+                // 服务端生成新 ID，children 仅用于树形展示，不属于新增接口字段。
+                const {id: _id, children: _children, ...item} = sourceItem
+                const payload: DictCodeOptions = {
+                    ...item,
+                    path: String(item.path || sourceCode).replace(sourceCode, targetCode),
+                    dictTypeCode: targetCode
+                }
+                ensureResponse(
+                    await instance.post(`${url}/crm-mdm/v1/dictionary/dictdata`, payload, {headers}),
+                    `新增字典项 ${sourceItem.dictCode} 失败`
+                )
+            }
+
+            return {dictType: typePayload, itemCount: sourceItems.length}
+        },
+
+        /**
          * 获取数据字典列表（正式和测试）
          * @param params
          */

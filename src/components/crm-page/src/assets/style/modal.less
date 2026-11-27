@@ -1,0 +1,126 @@
+.p-modal,
+.ant-modal {
+  .ant-modal-header {
+    padding: @p-model-header-padding;
+  }
+  .ant-modal-title {
+    font-size: @p-font-size-lg;
+  }
+  .ant-modal-close-x {
+    width: 56px;
+    height: 56px;
+    font-size: 16px;
+  }
+
+  .ant-modal-body {
+    padding: 0;
+  }
+  .dialog-style {
+    padding-bottom: 73px;
+  }
+
+  .paddingbottom20 {
+    padding-bottom: 20px;
+  }
+  .modal-container {
+    height: 100%;
+  }
+
+  .modal-scrollbar {
+    overflow-x: hidden;
+    padding: @p-model-body-padding;
+  }
+
+  &.ant-modal-custom-set-container {
+    position: absolute;
+  }
+
+  .dialog-footer {
+    position: absolute;
+    bottom: 0;
+    right: 0;
+    left: 0;
+    padding: 20px;
+    display: flex;
+    justify-content: flex-end;
+    z-index: 99;
+    background-color: white;
+    border-top: 1px solid rgb(228, 228, 228);
+  }
+}
+
+.el-dialog {
+  &__header {
+    font-size: @p-font-size-lg;
+    padding: @p-model-header-padding;
+  }
+  &__body {
+  }
+}
+
+.el-dialog {
+  &__header {
+    font-size: @p-font-size-lg;
+    padding: @p-model-header-padding !important;
+    background: #fff;
+    border-bottom: 1px solid #e8e8e8;
+    border-radius: 4px 4px 0 0;
+  }
+  &__body {
+    overflow-x: hidden;
+    max-height: calc(100vh - 215px);
+    height: calc(100vh - 215px);
+  }
+
+  &__footer {
+    padding: 20px !important;
+    background-color: white;
+    border-top: 1px solid #e4e4e4;
+  }
+}
+
+.page-responsive-mini {
+  .p-modal,
+  .ant-modal {
+    .ant-modal-header {
+      padding: @p-model-header-padding-mini;
+    }
+    .ant-modal-title {
+      font-size: @p-font-size;
+      line-height: @p-font-size;
+    }
+    .ant-modal-close-x {
+      width: 38px;
+      height: 38px;
+      line-height: 38px;
+    }
+
+    .modal-scrollbar {
+      padding: @p-model-body-padding-mini;
+    }
+
+    .dialog-footer {
+      padding: @p-model-footer-padding-mini;
+      .el-button--small,
+      .el-button--small.is-round {
+        padding: @p-form-button-padding-mini;
+      }
+    }
+  }
+
+  .el-dialog {
+    box-shadow: @box-shadow-base;
+    &__header {
+      font-size: @p-font-size;
+      padding: @p-model-header-padding !important;
+    }
+    &__body {
+      max-height: calc(100vh - 180px);
+      height: calc(100vh - 180px);
+    }
+
+    &__footer {
+      padding: @p-model-footer-padding-mini !important;
+    }
+  }
+}

@@ -1,0 +1,338 @@
+// 下拉框
+.ant-select {
+  min-width: 100px;
+  &-selection--single {
+    height: 32px;
+    line-height: 32px;
+    font-size: @font-size-base;
+  }
+
+  &-selection__rendered {
+    line-height: 30px;
+  }
+  &-selection-selected-value {
+    font-size: @font-size-base;
+  }
+
+  &-selection--multiple {
+    .ant-select-selection__placeholder {
+      font-size: @font-size-small;
+      margin-left: 11px;
+    }
+    .ant-select-selection__choice {
+      background-color: #f4f4f5;
+      border-color: #e9e9eb;
+      color: #909399;
+      font-size: @font-size-mini;
+      height: 24px;
+      padding: 0 20px 0 4px;
+    }
+    .ant-select-selection__choice__remove {
+      font-size: 12px;
+      width: 14px;
+      height: 14px;
+      line-height: 12px !important;
+      border-radius: 50%;
+      background: #c0c4cc;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      top: 4px;
+      color: #9093a7;
+
+      > * {
+        font-size: 8px;
+        color: #909399;
+      }
+    }
+  }
+}
+
+// 树下拉容器
+.ant-select-tree-dropdown {
+  box-shadow: @box-shadow-base;
+
+  .ant-select-dropdown-search .ant-select-search__field {
+    height: 32px;
+    line-height: 32px;
+    font-size: @font-size-base;
+    padding: 0 7px;
+  }
+}
+
+.ant-calendar-month-panel-selected-cell .ant-calendar-month-panel-month {
+  color: #ffffff !important;
+}
+
+// 树
+.ant-select-tree {
+  font-size: @font-size-base;
+  li {
+    margin: 0;
+    .ant-select-tree-node-content-wrapper {
+      padding: 4px 5px;
+    }
+
+    .ant-select-tree-node-content-wrapper.ant-select-tree-node-selected {
+      background-color: @item-active-bg;
+      color: #409eff;
+      font-weight: 700;
+    }
+
+    .ant-select-tree-node-content-wrapper:hover {
+      background-color: @item-hover-bg;
+    }
+  }
+}
+
+// 下拉
+.ant-select-dropdown {
+  &-menu {
+    padding: 4px 0px;
+    box-shadow: @box-shadow-base;
+    &-item {
+      padding: 0px 12px;
+      color: @text-color;
+      line-height: 32px;
+      height: 32px;
+      font-size: @font-size-base;
+    }
+    &-item-active,
+    &-item:hover:not(.ant-select-dropdown-menu-item-disabled) {
+      background-color: @item-hover-bg;
+    }
+  }
+}
+// 下拉菜单
+.ant-dropdown-menu {
+  padding: 4px 0px;
+  box-shadow: @box-shadow-base;
+
+  &-item,
+  &-submenu-title {
+    padding: 0px 12px;
+    color: @text-color;
+    line-height: 32px;
+    height: 32px;
+    font-size: @font-size-base;
+  }
+
+  &-item:hover,
+  &-submenu-title:hover {
+    background-color: @item-hover-bg;
+  }
+}
+
+// Tab
+.ant-tabs {
+  .ant-tabs-nav .ant-tabs-tab-active {
+    color: @link-color !important;
+  }
+  .ant-tabs-ink-bar {
+    background-color: @link-color !important;
+  }
+}
+
+// 下拉树
+.ant-select-open .ant-select-selection {
+  border-color: #409eff !important;
+  box-shadow: none;
+}
+
+.ant-select-focused .ant-select-selection,
+.ant-select-selection:focus,
+.ant-select-selection:active {
+  box-shadow: none;
+}
+.ant-select-disabled .ant-select-selection {
+  background-color: #f5f7fa;
+  border-color: #e4e7ed;
+  color: #c0c4cc;
+}
+.ant-select-disabled .ant-select-selection:hover {
+  background-color: #f5f7fa;
+  border-color: #e4e7ed;
+  color: #c0c4cc;
+}
+
+.ant-popover {
+  font-size: @font-size-base;
+  .ant-popover-inner-content {
+    color: @text-color;
+    padding: 12px;
+  }
+}
+
+.ant-upload img {
+  object-fit: contain !important;
+}
+
+// 上传文件
+.b-form-upload-file {
+  font-size: @font-size-base;
+  .ant-btn {
+    height: 32px;
+    font-size: @font-size-base;
+  }
+}
+
+// 上传图片
+.ant-upload-list-picture-card-container,
+.ant-upload-picture-card-wrapper .form-image-upload,
+.ant-upload.ant-upload-select-picture-card,
+.ant-upload-list-picture-card .ant-upload-list-item {
+  width: 100px;
+  height: 100px;
+}
+
+.page-responsive-mini {
+  .ant-input,
+  .ant-input-number {
+    height: 28px;
+    font-size: @font-size-mini;
+    &-input {
+      height: 28px;
+    }
+  }
+
+  .ant-btn {
+    height: 28px;
+    font-size: @font-size-mini;
+  }
+
+  .ant-select {
+    &-selection--single {
+      height: 28px;
+      line-height: 28px;
+      font-size: @font-size-mini;
+    }
+
+    &-selection__rendered {
+      line-height: 28px;
+    }
+
+    &-selection-selected-value {
+      font-size: @font-size-mini;
+    }
+
+    &-selection--multiple {
+      min-height: 24px;
+      .ant-select-selection__placeholder,
+      .ant-select-search__field__placeholder {
+        font-size: 12px;
+        margin-left: 11px;
+      }
+      .ant-select-selection__choice {
+        height: 20px;
+      }
+
+      .ant-select-selection__choice__remove {
+        top: 2px;
+      }
+      .ant-select-selection__choice__content {
+        line-height: 18px;
+      }
+
+      .ant-select-selection__rendered {
+        line-height: 24px;
+      }
+
+      > ul > li,
+      .ant-select-selection__rendered > ul > li {
+        height: 20px;
+        line-height: 20px;
+      }
+    }
+  }
+
+  .ant-select-tree {
+    font-size: @font-size-mini;
+  }
+
+  // 下拉
+  .ant-select-dropdown {
+    &-menu {
+      padding: 4px 0px;
+      &-item {
+        padding: 0px 8px;
+        line-height: 28px;
+        height: 28px;
+        font-size: @font-size-mini;
+      }
+    }
+  }
+
+  .ant-dropdown-menu {
+    padding: 0px;
+    .ant-dropdown-menu-item,
+    .ant-dropdown-menu-submenu-title {
+      padding: 0px 8px;
+      font-size: @font-size-mini;
+      line-height: 28px;
+      height: 28px;
+    }
+  }
+
+  .ant-popover {
+    font-size: @font-size-mini;
+    .ant-popover-inner-content {
+      padding: 8px;
+    }
+  }
+
+  .b-form-upload-file {
+    font-size: @font-size-mini;
+    .ant-btn {
+      height: 28px;
+      font-size: @font-size-mini;
+    }
+  }
+
+  .ant-upload-list-picture-card-container,
+  .ant-upload-picture-card-wrapper .form-image-upload,
+  .ant-upload.ant-upload-select-picture-card,
+  .ant-upload-list-picture-card .ant-upload-list-item {
+    width: 80px;
+    height: 80px;
+  }
+
+  .ant-select-tree-dropdown {
+    box-shadow: @box-shadow-base;
+
+    .ant-select-dropdown-search .ant-select-search__field {
+      height: 28px;
+      line-height: 28px;
+      font-size: @font-size-mini;
+      padding: 0 7px;
+    }
+  }
+
+  .ant-tree {
+    font-size: @font-size-mini;
+  }
+
+  .ant-checkbox {
+    font-size: @font-size-mini;
+  }
+
+  .ant-avatar-lg {
+    width: 30px;
+    height: 30px;
+    line-height: 30px;
+  }
+
+  .ant-tabs {
+    font-size: @font-size-mini;
+
+    .ant-tabs-nav .ant-tabs-tab {
+      padding: 0 14px !important;
+      font-size: @p-font-size-mini;
+      height: 32px;
+      line-height: 32px;
+    }
+
+    .ant-tabs-tabpane {
+      margin: 0 0 8px;
+    }
+  }
+}

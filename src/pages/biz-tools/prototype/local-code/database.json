@@ -5,15 +5,15 @@
   "tables": {
     "projects": [
       {
-        "projectId": "proj_menu_8188",
-        "projectCode": "menu-8188",
+        "projectId": "proj_menu_5706",
+        "projectCode": "menu-5706",
         "projectName": "菜单",
-        "rootPath": "src/pages/biz-tools/prototype/local-code/projects/menu-8188",
-        "exportRootPath": "src/pages/biz-tools/prototype/local-code/projects/menu-8188/export",
+        "rootPath": "src/pages/biz-tools/prototype/local-code/projects/menu-5706",
+        "exportRootPath": "src/pages/biz-tools/prototype/local-code/projects/menu-5706/export",
         "menuRootId": "menu-28985d4e-a009-4ccd-9aa1-75ba57fa548b",
         "status": "draft",
-        "createdAt": "2026-08-24T15:41:17.497Z",
-        "updatedAt": "2026-08-24T15:41:17.497Z"
+        "createdAt": "2026-11-27T03:24:51.460Z",
+        "updatedAt": "2026-11-27T03:24:51.461Z"
       }
     ],
     "menus": [
@@ -26,10 +26,10 @@
         "pageConfig": null,
         "parentMenuId": "",
         "parentMenuCode": "",
-        "projectId": "proj_menu_8188",
+        "projectId": "proj_menu_5706",
         "pageId": "",
-        "folderPath": "src/pages/biz-tools/prototype/local-code/projects/menu-8188",
-        "targetPath": "src/pages/biz-tools/menu-8188",
+        "folderPath": "src/pages/biz-tools/prototype/local-code/projects/menu-5706",
+        "targetPath": "src/pages/biz-tools/menu-5706",
         "resource": "",
         "icon": null,
         "tstatus": 1,
@@ -46,7 +46,7 @@
           "menu-79bc5a25-e5f5-4547-a021-53412d1349d5",
           "menu-a49503aa-3286-4fb4-8a16-a537c2ddbcd2"
         ],
-        "updatedAt": "2026-08-24T15:41:17.497Z"
+        "updatedAt": "2026-11-27T03:24:51.461Z"
       },
       {
         "menuId": "menu-79bc5a25-e5f5-4547-a021-53412d1349d5",
@@ -57,10 +57,10 @@
         "pageConfig": null,
         "parentMenuId": "menu-28985d4e-a009-4ccd-9aa1-75ba57fa548b",
         "parentMenuCode": "CRM20260823043171",
-        "projectId": "proj_menu_8188",
+        "projectId": "proj_menu_5706",
         "pageId": "",
-        "folderPath": "src/pages/biz-tools/prototype/local-code/projects/menu-8188/children/menu1-2412",
-        "targetPath": "src/pages/biz-tools/menu-8188/children/menu1-2412",
+        "folderPath": "src/pages/biz-tools/prototype/local-code/projects/menu-5706/children/menu1-4553",
+        "targetPath": "src/pages/biz-tools/menu-5706/children/menu1-4553",
         "resource": "",
         "icon": null,
         "tstatus": 1,
@@ -74,7 +74,7 @@
         "checked": false,
         "sortIndex": 1,
         "childrenMenuIds": [],
-        "updatedAt": "2026-08-24T15:41:17.497Z"
+        "updatedAt": "2026-11-27T03:24:51.461Z"
       },
       {
         "menuId": "menu-a49503aa-3286-4fb4-8a16-a537c2ddbcd2",
@@ -85,10 +85,10 @@
         "pageConfig": null,
         "parentMenuId": "menu-28985d4e-a009-4ccd-9aa1-75ba57fa548b",
         "parentMenuCode": "CRM20260823043171",
-        "projectId": "proj_menu_8188",
+        "projectId": "proj_menu_5706",
         "pageId": "page_crm20260824042781",
-        "folderPath": "src/pages/biz-tools/prototype/local-code/projects/menu-8188/children/page1-1426",
-        "targetPath": "src/pages/biz-tools/menu-8188/children/page1-1426",
+        "folderPath": "src/pages/biz-tools/prototype/local-code/projects/menu-5706/children/page1-3720",
+        "targetPath": "src/pages/biz-tools/menu-5706/children/page1-3720",
         "resource": "",
         "icon": null,
         "tstatus": 1,
@@ -102,50 +102,50 @@
         "checked": false,
         "sortIndex": 2,
         "childrenMenuIds": [
-          "menu-138b028f-c3f8-45f3-b240-229c8ca2801e"
+          "menu-2891f67c-511b-4976-8d90-7cae794fe600"
         ],
-        "updatedAt": "2026-08-24T15:41:17.497Z"
+        "updatedAt": "2026-11-27T03:24:51.461Z"
       },
       {
-        "menuId": "menu-138b028f-c3f8-45f3-b240-229c8ca2801e",
-        "menuCode": "list1",
-        "menuName": "main_list",
-        "fileName": "list1",
+        "menuId": "menu-2891f67c-511b-4976-8d90-7cae794fe600",
+        "menuCode": "CRM20261127863412",
+        "menuName": "主列表",
+        "fileName": "main-table",
         "builderType": "list",
         "pageConfig": {
           "apiUrl": null,
           "apiUrlRequestMapping": "",
           "configSource": "",
           "configSourceName": "",
-          "functionCode": "list1",
-          "functionName": "main_list",
+          "functionCode": "CRM20261127863412",
+          "functionName": "主列表",
           "functionType": "1",
           "parentCode": "CRM20260824042781",
-          "parentName": "main_list",
+          "parentName": "主列表",
           "remark": "",
           "systemOfConfigSource": "",
           "isPrimaryList": true
         },
         "parentMenuId": "menu-a49503aa-3286-4fb4-8a16-a537c2ddbcd2",
         "parentMenuCode": "CRM20260824042781",
-        "projectId": "proj_menu_8188",
+        "projectId": "proj_menu_5706",
         "pageId": "page_crm20260824042781",
-        "folderPath": "src/pages/biz-tools/prototype/local-code/projects/menu-8188/children/page1-1426",
-        "targetPath": "src/pages/biz-tools/menu-8188/children/page1-1426",
+        "folderPath": "src/pages/biz-tools/prototype/local-code/projects/menu-5706/children/page1-3720",
+        "targetPath": "src/pages/biz-tools/menu-5706/children/page1-3720",
         "resource": "",
         "icon": null,
         "tstatus": 1,
-        "competenceCode": "list1",
+        "competenceCode": "CRM20261127863412",
         "roleCodes": [],
         "tag": null,
         "type": "default",
         "viewItem": 1,
         "disable": false,
         "submitStatus": "draft",
-        "checked": true,
+        "checked": false,
         "sortIndex": 1,
         "childrenMenuIds": [],
-        "updatedAt": "2026-08-24T15:41:17.497Z"
+        "updatedAt": "2026-11-27T03:24:51.461Z"
       }
     ],
     "menuContainers": [
@@ -154,29 +154,29 @@
         "menuCode": "CRM20260823043171",
         "menuName": "菜单",
         "fileName": "menu",
-        "containerPath": "src/pages/biz-tools/prototype/local-code/projects/menu-8188",
-        "childrenPath": "src/pages/biz-tools/prototype/local-code/projects/menu-8188/children",
-        "targetPath": "src/pages/biz-tools/menu-8188",
-        "childrenTargetPath": "src/pages/biz-tools/menu-8188/children",
+        "containerPath": "src/pages/biz-tools/prototype/local-code/projects/menu-5706",
+        "childrenPath": "src/pages/biz-tools/prototype/local-code/projects/menu-5706/children",
+        "targetPath": "src/pages/biz-tools/menu-5706",
+        "childrenTargetPath": "src/pages/biz-tools/menu-5706/children",
         "childMenuIds": [
           "menu-79bc5a25-e5f5-4547-a021-53412d1349d5",
           "menu-a49503aa-3286-4fb4-8a16-a537c2ddbcd2"
         ],
         "parentContainerPath": "",
-        "projectId": "proj_menu_8188"
+        "projectId": "proj_menu_5706"
       },
       {
         "menuId": "menu-79bc5a25-e5f5-4547-a021-53412d1349d5",
         "menuCode": "CRM20260823055147",
         "menuName": "menu1",
         "fileName": "menu1",
-        "containerPath": "src/pages/biz-tools/prototype/local-code/projects/menu-8188/children/menu1-2412",
-        "childrenPath": "src/pages/biz-tools/prototype/local-code/projects/menu-8188/children/menu1-2412/children",
-        "targetPath": "src/pages/biz-tools/menu-8188/children/menu1-2412",
-        "childrenTargetPath": "src/pages/biz-tools/menu-8188/children/menu1-2412/children",
+        "containerPath": "src/pages/biz-tools/prototype/local-code/projects/menu-5706/children/menu1-4553",
+        "childrenPath": "src/pages/biz-tools/prototype/local-code/projects/menu-5706/children/menu1-4553/children",
+        "targetPath": "src/pages/biz-tools/menu-5706/children/menu1-4553",
+        "childrenTargetPath": "src/pages/biz-tools/menu-5706/children/menu1-4553/children",
         "childMenuIds": [],
-        "parentContainerPath": "src/pages/biz-tools/prototype/local-code/projects/menu-8188",
-        "projectId": "proj_menu_8188"
+        "parentContainerPath": "src/pages/biz-tools/prototype/local-code/projects/menu-5706",
+        "projectId": "proj_menu_5706"
       }
     ],
     "pages": [
@@ -185,30 +185,30 @@
         "pageCode": "crm20260824042781",
         "pageName": "页面1",
         "fileName": "page1",
-        "pageFolderName": "page1-1426",
+        "pageFolderName": "page1-3720",
         "codeFolderName": "page1",
         "pageType": "page",
         "pageLayout": "table",
         "hasTree": false,
-        "projectId": "proj_menu_8188",
+        "projectId": "proj_menu_5706",
         "menuId": "menu-a49503aa-3286-4fb4-8a16-a537c2ddbcd2",
-        "pageRootPath": "src/pages/biz-tools/prototype/local-code/projects/menu-8188/children/page1-1426",
-        "dataPath": "src/pages/biz-tools/prototype/local-code/projects/menu-8188/children/page1-1426/page-data.json",
-        "sharedPath": "src/pages/biz-tools/prototype/local-code/projects/menu-8188/children/page1-1426/shared",
-        "childrenPath": "src/pages/biz-tools/prototype/local-code/projects/menu-8188/children/page1-1426/children",
-        "viewRootPath": "src/pages/biz-tools/prototype/local-code/projects/menu-8188/children/page1-1426/views",
-        "exportRootPath": "src/pages/biz-tools/prototype/local-code/projects/menu-8188/children/page1-1426/export",
-        "codeRootPath": "src/pages/biz-tools/prototype/local-code/projects/menu-8188/children/page1-1426/page1",
-        "routerFilePath": "src/pages/biz-tools/prototype/local-code/projects/menu-8188/children/page1-1426/page1/router.js",
-        "tableRootPath": "src/pages/biz-tools/prototype/local-code/projects/menu-8188/children/page1-1426/page1/table",
-        "formRootPath": "src/pages/biz-tools/prototype/local-code/projects/menu-8188/children/page1-1426/page1/form",
-        "componentRootPath": "src/pages/biz-tools/prototype/local-code/projects/menu-8188/children/page1-1426/page1/component",
-        "targetPath": "src/pages/biz-tools/menu-8188/children/page1-1426",
-        "defaultViewId": "view_page_crm20260824042781_table_list1",
-        "primaryListId": "menu-138b028f-c3f8-45f3-b240-229c8ca2801e",
-        "primaryListCode": "list1",
+        "pageRootPath": "src/pages/biz-tools/prototype/local-code/projects/menu-5706/children/page1-3720",
+        "dataPath": "src/pages/biz-tools/prototype/local-code/projects/menu-5706/children/page1-3720/page-data.json",
+        "sharedPath": "src/pages/biz-tools/prototype/local-code/projects/menu-5706/children/page1-3720/shared",
+        "childrenPath": "src/pages/biz-tools/prototype/local-code/projects/menu-5706/children/page1-3720/children",
+        "viewRootPath": "src/pages/biz-tools/prototype/local-code/projects/menu-5706/children/page1-3720/views",
+        "exportRootPath": "src/pages/biz-tools/prototype/local-code/projects/menu-5706/children/page1-3720/export",
+        "codeRootPath": "src/pages/biz-tools/prototype/local-code/projects/menu-5706/children/page1-3720/page1",
+        "routerFilePath": "src/pages/biz-tools/prototype/local-code/projects/menu-5706/children/page1-3720/page1/router.js",
+        "tableRootPath": "src/pages/biz-tools/prototype/local-code/projects/menu-5706/children/page1-3720/page1/table",
+        "formRootPath": "src/pages/biz-tools/prototype/local-code/projects/menu-5706/children/page1-3720/page1/form",
+        "componentRootPath": "src/pages/biz-tools/prototype/local-code/projects/menu-5706/children/page1-3720/page1/component",
+        "targetPath": "src/pages/biz-tools/menu-5706/children/page1-3720",
+        "defaultViewId": "view_page_crm20260824042781_table_main_table",
+        "primaryListId": "menu-2891f67c-511b-4976-8d90-7cae794fe600",
+        "primaryListCode": "CRM20261127863412",
         "hasPrimaryList": true,
-        "updatedAt": "2026-08-24T15:41:17.497Z"
+        "updatedAt": "2026-11-27T03:24:51.461Z"
       }
     ],
     "artifacts": [
@@ -218,8 +218,8 @@
         "pageId": "page_crm20260824042781",
         "menuId": "menu-a49503aa-3286-4fb4-8a16-a537c2ddbcd2",
         "fileRole": "router",
-        "filePath": "src/pages/biz-tools/prototype/local-code/projects/menu-8188/children/page1-1426/page1/router.js",
-        "targetPath": "src/pages/biz-tools/menu-8188/children/page1-1426/router.js",
+        "filePath": "src/pages/biz-tools/prototype/local-code/projects/menu-5706/children/page1-3720/page1/router.js",
+        "targetPath": "src/pages/biz-tools/menu-5706/children/page1-3720/router.js",
         "copyable": true
       },
       {
@@ -228,28 +228,28 @@
         "pageId": "page_crm20260824042781",
         "menuId": "menu-a49503aa-3286-4fb4-8a16-a537c2ddbcd2",
         "fileRole": "page-json",
-        "filePath": "src/pages/biz-tools/prototype/local-code/projects/menu-8188/children/page1-1426/page.json",
-        "targetPath": "src/pages/biz-tools/menu-8188/children/page1-1426/page.json",
+        "filePath": "src/pages/biz-tools/prototype/local-code/projects/menu-5706/children/page1-3720/page.json",
+        "targetPath": "src/pages/biz-tools/menu-5706/children/page1-3720/page.json",
         "copyable": false
       },
       {
         "ownerType": "view",
-        "ownerId": "view_page_crm20260824042781_table_list1",
+        "ownerId": "view_page_crm20260824042781_table_main_table",
         "pageId": "page_crm20260824042781",
-        "menuId": "menu-138b028f-c3f8-45f3-b240-229c8ca2801e",
+        "menuId": "menu-2891f67c-511b-4976-8d90-7cae794fe600",
         "fileRole": "render",
-        "filePath": "src/pages/biz-tools/prototype/local-code/projects/menu-8188/children/page1-1426/views/table/list1/render.json",
-        "targetPath": "src/pages/biz-tools/prototype/local-code/projects/menu-8188/children/page1-1426/views/table/list1/render.json",
+        "filePath": "src/pages/biz-tools/prototype/local-code/projects/menu-5706/children/page1-3720/views/table/main_table/render.json",
+        "targetPath": "src/pages/biz-tools/prototype/local-code/projects/menu-5706/children/page1-3720/views/table/main_table/render.json",
         "copyable": false
       },
       {
         "ownerType": "view",
-        "ownerId": "view_page_crm20260824042781_table_list1",
+        "ownerId": "view_page_crm20260824042781_table_main_table",
         "pageId": "page_crm20260824042781",
-        "menuId": "menu-138b028f-c3f8-45f3-b240-229c8ca2801e",
+        "menuId": "menu-2891f67c-511b-4976-8d90-7cae794fe600",
         "fileRole": "export",
-        "filePath": "src/pages/biz-tools/prototype/local-code/projects/menu-8188/children/page1-1426/page1/table/list1/index.vue",
-        "targetPath": "src/pages/biz-tools/menu-8188/children/page1-1426/table/list1/index.vue",
+        "filePath": "src/pages/biz-tools/prototype/local-code/projects/menu-5706/children/page1-3720/page1/table/main_table/index.vue",
+        "targetPath": "src/pages/biz-tools/menu-5706/children/page1-3720/table/main_table/index.vue",
         "copyable": true
       }
     ]

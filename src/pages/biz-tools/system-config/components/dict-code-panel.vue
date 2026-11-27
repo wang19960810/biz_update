@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, computed, ref, reactive } from 'vue'
+import { onBeforeUnmount, onMounted, computed, ref, reactive, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 
 import DictCodeCreatePanel from "./dict-code-create-panel.vue"
@@ -37,6 +37,9 @@ const createPanelRef = ref<InstanceType<typeof DictCodeCreatePanel> | null>(null
 const updatePanelRef = ref<InstanceType<typeof DictCodeUpdatePanel> | null>(null)
 const createDialogVisible = ref(false)
 const createSubmitting = ref(false)
+// 复制弹窗及提交状态，提交期间用于锁定重复操作。
+const copyDialogVisible = ref(false)
+const copySubmitting = ref(false)
 const createForm = reactive({
   dictTypeModule: '',
   dictTypeCode: '',
@@ -44,12 +47,44 @@ const createForm = reactive({
   codeIndex: 1,
   valueIndex: 2
 })
+// 复制表单字段：目标系统、目标类型信息以及被复制的源类型编码。
+const copyForm = reactive({
+  dictTypeModule: '',
+  dictTypeCode: '',
+  dictTypeName: '',
+  sourceDictTypeCode: ''
+})
+// 源数据字典列表的本地搜索关键字。
+const copyDictSearchKeyword = ref('')
+// 复制字典列表分页状态，固定每页展示 5 条。
+const copyDictPagination = reactive({
+  currentPage: 1,
+  pageSize: 5
+})
 const systemSourceOptions = ref<Array<{dictCode: string, dictValue: string}>>([])
 const systemSourceLoading = ref(false)
 const dictTypeOptions = computed(() => dictCodeStore.dictCodeOfTest.map(item => ({
   code: item.dictTypeCode,
   name: item.dictTypeName || item.dictTypeCode
 })))
+// 按系统、类型编码和类型名称过滤测试环境字典列表。
+const filteredCopyDictTypes = computed(() => {
+  const keyword = copyDictSearchKeyword.value.trim().toLowerCase()
+  if (!keyword) {
+    return dictCodeStore.dictCodeOfTest
+  }
+
+  return dictCodeStore.dictCodeOfTest.filter(item => {
+    return [item.dictTypeModule, item.dictTypeModuleName, item.dictTypeCode, item.dictTypeName]
+      .filter(Boolean)
+      .some(value => String(value).toLowerCase().includes(keyword))
+  })
+})
+// 截取当前页字典数据，搜索过滤始终先于分页执行。
+const pagedCopyDictTypes = computed(() => {
+  const start = (copyDictPagination.currentPage - 1) * copyDictPagination.pageSize
+  return filteredCopyDictTypes.value.slice(start, start + copyDictPagination.pageSize)
+})
 const parsedEnumText = computed(() => {
   if (!createForm.raw.trim()) {
     return ''
@@ -146,6 +181,94 @@ const openCreateDialog = async () => {
     } catch (error) {
       console.error('加载数据字典类型失败', error)
     }
+  }
+}
+
+/** 加载复制弹窗依赖的系统来源及测试环境字典。 */
+const ensureCopyOptionsLoaded = async () => {
+  if (!systemSourceOptions.value.length && !systemSourceLoading.value) {
+    systemSourceLoading.value = true
+    try {
+      const { Jwt, url } = serveStore.getServeDetails('test')
+      const response = await instance.get(`${url}/crm-mdm/v1/dictionary/dictdata/findContainExtendByConditions?dictTypeCode=module_group&pageSize=50`, {
+        headers: { Jwt }
+      })
+      systemSourceOptions.value = response.data?.result || []
+    } finally {
+      systemSourceLoading.value = false
+    }
+  }
+  await dictCodeStore.getDictCodeTypeAll({dictTypeModule: ''})
+}
+
+/** 打开复制弹窗并刷新可选字典，确保列表展示测试环境最新数据。 */
+const openCopyDialog = async () => {
+  copyDialogVisible.value = true
+  try {
+    await ensureCopyOptionsLoaded()
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : '加载复制表单数据失败')
+  }
+}
+
+/** 关闭弹窗后清理表单和搜索条件，避免下次操作残留。 */
+const resetCopyForm = () => {
+  copyForm.dictTypeModule = ''
+  copyForm.dictTypeCode = ''
+  copyForm.dictTypeName = ''
+  copyForm.sourceDictTypeCode = ''
+  copyDictSearchKeyword.value = ''
+  copyDictPagination.currentPage = 1
+}
+
+/** 点击表格行时同步单选值，扩大列表项的可点击区域。 */
+const selectCopySource = (row: {dictTypeCode: string}) => {
+  copyForm.sourceDictTypeCode = row.dictTypeCode
+}
+
+// 搜索条件变化时从第一页重新展示，避免当前页超出过滤后的页数。
+watch(copyDictSearchKeyword, () => {
+  copyDictPagination.currentPage = 1
+})
+
+/** 校验复制表单，并调用测试环境完整字典复制流程。 */
+const submitCopyForm = async () => {
+  const dictTypeModule = copyForm.dictTypeModule.trim()
+  const dictTypeCode = copyForm.dictTypeCode.trim()
+  const dictTypeName = copyForm.dictTypeName.trim()
+  const sourceDictTypeCode = copyForm.sourceDictTypeCode.trim()
+  if (!dictTypeModule) {
+    ElMessage.warning('请选择系统来源')
+    return
+  }
+  if (!dictTypeCode) {
+    ElMessage.warning('请输入类型编码')
+    return
+  }
+  if (!dictTypeName) {
+    ElMessage.warning('请输入类型名称')
+    return
+  }
+  if (!sourceDictTypeCode) {
+    ElMessage.warning('请选择要复制的测试环境数据字典')
+    return
+  }
+
+  copySubmitting.value = true
+  try {
+    // 仅当类型及全部明细新增成功后，store 才会返回完成结果。
+    const result = await dictCodeStore.copyDictCode(sourceDictTypeCode, dictTypeCode, dictTypeName, dictTypeModule)
+    ElMessage.success(`数据字典复制完成，共新增 ${result.itemCount} 个字典项`)
+    copyDialogVisible.value = false
+    resetCopyForm()
+    await Promise.all([
+      createPanelRef.value?.refresh?.(),
+      updatePanelRef.value?.refresh?.()
+    ])
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : '数据字典复制失败')
+  } finally {
+    copySubmitting.value = false
   }
 }
 
@@ -258,7 +381,12 @@ onBeforeUnmount(() => {
 
       <div class="tab-pane-host" :class="{ 'is-hidden': tabRenderLoading }">
         <div v-if="loadedTabs['add-dict']" v-show="activeTab === 'add-dict'">
-          <DictCodeCreatePanel ref="createPanelRef" @render-ready="handleTabReady('add-dict')" @open-create-dialog="openCreateDialog" />
+          <DictCodeCreatePanel
+            ref="createPanelRef"
+            @render-ready="handleTabReady('add-dict')"
+            @open-create-dialog="openCreateDialog"
+            @open-copy-dialog="openCopyDialog"
+          />
         </div>
 
         <div v-if="loadedTabs['update-dict']" v-show="activeTab === 'update-dict'">
@@ -345,6 +473,97 @@ onBeforeUnmount(() => {
         <el-button type="primary" :loading="createSubmitting" @click="submitCreateForm">提交</el-button>
       </template>
     </el-dialog>
+
+    <el-dialog
+      v-model="copyDialogVisible"
+      title="复制数据字典"
+      width="min(860px, calc(100vw - 32px))"
+      destroy-on-close
+      @closed="resetCopyForm"
+    >
+      <el-form label-position="right" label-width="82px" @submit.prevent="submitCopyForm">
+        <div class="copy-form-grid">
+          <el-form-item label="系统来源" required>
+            <el-select
+              v-model="copyForm.dictTypeModule"
+              filterable
+              clearable
+              :loading="systemSourceLoading"
+              class="dialog-field"
+              placeholder="请选择系统来源"
+            >
+              <el-option
+                v-for="item in systemSourceOptions"
+                :key="item.dictCode"
+                :label="`${item.dictCode}${item.dictValue ? `（${item.dictValue}）` : ''}`"
+                :value="item.dictCode"
+              />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="类型编码" required>
+            <el-input
+              v-model="copyForm.dictTypeCode"
+              maxlength="100"
+              show-word-limit
+              placeholder="请输入复制后的新类型编码"
+            />
+          </el-form-item>
+          <el-form-item label="类型名称" required>
+            <el-input
+              v-model="copyForm.dictTypeName"
+              maxlength="100"
+              show-word-limit
+              placeholder="请输入复制后的新类型名称"
+            />
+          </el-form-item>
+        </div>
+
+        <el-form-item label="测试环境数据字典列表" required class="copy-dict-list-field">
+          <el-input
+            v-model="copyDictSearchKeyword"
+            clearable
+            class="copy-dict-search"
+            placeholder="搜索系统来源、类型编码或类型名称"
+          />
+          <el-table
+            :data="pagedCopyDictTypes"
+            row-key="dictTypeCode"
+            height="300"
+            border
+            highlight-current-row
+            empty-text="暂无匹配的数据字典"
+            class="copy-dict-table"
+            @row-click="selectCopySource"
+          >
+            <el-table-column width="58" align="center">
+              <template #default="scope">
+                <el-radio
+                  v-model="copyForm.sourceDictTypeCode"
+                  :value="scope.row.dictTypeCode"
+                  :aria-label="`选择 ${scope.row.dictTypeCode}`"
+                >
+                  <span class="radio-label-placeholder"></span>
+                </el-radio>
+              </template>
+            </el-table-column>
+            <el-table-column prop="dictTypeModuleName" label="系统来源" min-width="130" />
+            <el-table-column prop="dictTypeCode" label="类型编码" min-width="210" show-overflow-tooltip />
+            <el-table-column prop="dictTypeName" label="类型名称" min-width="180" show-overflow-tooltip />
+          </el-table>
+          <el-pagination
+            v-model:current-page="copyDictPagination.currentPage"
+            :page-size="copyDictPagination.pageSize"
+            :total="filteredCopyDictTypes.length"
+            layout="prev, pager, next"
+            class="copy-dict-pagination"
+          />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button :disabled="copySubmitting" @click="copyDialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="copySubmitting" @click="submitCopyForm">确认复制</el-button>
+      </template>
+    </el-dialog>
   </section>
 </template>
 
@@ -417,6 +636,81 @@ onBeforeUnmount(() => {
 .parsed-enum-field :deep(textarea) {
   font-family: Consolas, "Courier New", monospace;
   background: #f8fafc;
+}
+
+.copy-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 18px;
+}
+
+.copy-form-grid :deep(.el-form-item) {
+  min-width: 0;
+}
+
+.copy-form-grid :deep(.el-form-item__label) {
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: 12px;
+}
+
+.copy-form-grid :deep(.el-form-item__content) {
+  min-width: 0;
+}
+
+.copy-dict-list-field {
+  margin-top: 2px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.copy-dict-list-field :deep(.el-form-item__label) {
+  width: auto !important;
+  height: auto;
+  justify-content: flex-start;
+  margin: 0 0 8px !important;
+  padding: 0;
+  text-align: left;
+}
+
+.copy-dict-list-field :deep(.el-form-item__content) {
+  width: 100%;
+  flex: none;
+  margin-left: 0 !important;
+  display: block;
+}
+
+.copy-dict-search {
+  margin-bottom: 12px;
+}
+
+.copy-dict-table {
+  width: 100%;
+}
+
+.copy-dict-table :deep(.el-radio) {
+  height: 24px;
+  margin-right: 0;
+}
+
+.copy-dict-table :deep(.el-radio__label) {
+  display: none;
+}
+
+.radio-label-placeholder {
+  display: none;
+}
+
+.copy-dict-pagination {
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+
+@media (max-width: 720px) {
+  .copy-form-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .panel-tabs {

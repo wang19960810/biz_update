@@ -82,6 +82,15 @@ export const routes: RouteRecordRaw[] = [
           title: "Home",
           transition: "route-fade"
         }
+      },
+      {
+        path: "prototype/editor",
+        name: "biz-prototype-editor",
+        component: () => import("@pages/biz-tools/prototype/editor/index.vue"),
+        meta: {
+          title: "Page Editor",
+          transition: "route-fade"
+        }
       }
     ]
   }

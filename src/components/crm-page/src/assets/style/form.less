@@ -1,0 +1,231 @@
+// 页面-主要定义搜索区域的表单
+.vxe-form {
+  &.size--mini {
+    .vxe-form--item {
+      padding: @p-form-item-padding-mini;
+    }
+  }
+  .vxe-form--item {
+    padding: @p-form-item-padding;
+  }
+}
+
+// 页面-主要定义业务相关表单
+
+.el-form {
+  .el-row {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .el-form-item__content {
+    > div {
+      width: 100%;
+    }
+    .el-form {
+      margin: 0px;
+    }
+  }
+
+  .el-form-item {
+    margin-bottom: @p-form-item-margin-bottom;
+    .el-form-item {
+      margin-bottom: @p-form-item-margin-bottom !important;
+    }
+    .el-input {
+      .el-input__inner {
+        height: 33px;
+        line-height: 33px;
+      }
+    }
+
+    .el-select {
+      .el-input .el-input__inner {
+        min-height: 33px;
+      }
+    }
+
+    .vxe-input {
+      width: 100%;
+    }
+
+    .el-form-item__label {
+      font-size: @p-form-font-size;
+    }
+
+    .el-radio__label {
+      font-size: @p-form-font-size;
+    }
+
+    .el-select__input.is-mini {
+      height: 33px;
+      line-height: 33px;
+    }
+
+    .el-date-editor.el-input,
+    .el-date-editor.el-input__inner {
+      width: 100%;
+    }
+  }
+
+  &.el-form--inline {
+    .el-form-item {
+      display: inline-block;
+      margin-right: 10px;
+      vertical-align: top;
+    }
+  }
+}
+
+.p-form {
+  .el-dialog__wrapper {
+    z-index: 999999 !important;
+  }
+
+  .dialog-footer {
+    position: absolute;
+    bottom: 0;
+    right: 0;
+    left: 0;
+    padding: 20px;
+    display: flex;
+    justify-content: flex-end;
+    z-index: 99;
+    background-color: white;
+    border-top: 1px solid rgb(228, 228, 228);
+  }
+
+  .footer {
+    display: flex;
+    justify-content: center;
+    text-align: center;
+    width: 100%;
+  }
+
+  .has-footer {
+    margin-top: 75px;
+  }
+}
+
+.page-responsive-mini {
+  .component {
+    .el-input {
+      .el-input__inner {
+        height: 28px;
+        line-height: 28px;
+        font-size: @p-form-font-size-mini;
+      }
+
+      .el-input__icon {
+        height: 28px;
+        line-height: 28px;
+      }
+    }
+
+    .el-form-item__label {
+      font-size: @p-form-font-size-mini;
+    }
+
+    .el-radio__label {
+      font-size: @p-form-font-size-mini;
+    }
+
+    .el-select__input.is-mini {
+      height: 28px;
+      line-height: 28px;
+    }
+
+    .el-select {
+      .el-input .el-input__inner {
+        min-height: 28px;
+      }
+    }
+  }
+  .el-form {
+    margin-bottom: @p-form-item-margin-bottom-mini;
+    .component;
+
+    .el-form-item {
+      margin-bottom: @p-form-item-margin-bottom-mini;
+      .el-form-item {
+        margin-bottom: @p-form-item-margin-bottom-mini !important;
+      }
+      .el-form-item__content {
+        font-size: @p-font-size-mini;
+        .form-title,
+        .formTitle,
+        .title {
+          font-size: @p-font-size-small;
+          height: 24px;
+          line-height: 24px;
+          font-weight: 600;
+          margin: 0px;
+          display: flex;
+          align-items: center;
+
+          > i {
+            padding: 0px 8px;
+          }
+        }
+      }
+
+      .title-name {
+        font-size: @p-font-size-small;
+        height: 24px;
+        line-height: 24px;
+        font-weight: 600;
+        margin-bottom: @p-form-item-margin-bottom-mini;
+
+        .el-button {
+          padding: 4px;
+        }
+      }
+    }
+  }
+
+  .vxe-form {
+    .vxe-form--item {
+      padding: @p-form-item-padding-mini;
+      .component;
+    }
+  }
+
+  .p-form-mini {
+    .dialog-footer {
+      padding: 14px 20px;
+      .el-button--small,
+      .el-button--small.is-round {
+        padding: @p-form-button-padding-mini;
+      }
+    }
+    .has-footer {
+      margin-top: 60px;
+    }
+  }
+  // 编辑器
+  .w-e-toolbar .w-e-menu {
+    width: 32px;
+    height: 32px;
+  }
+
+  .w-e-text p,
+  .w-e-text h1,
+  .w-e-text h2,
+  .w-e-text h3,
+  .w-e-text h4,
+  .w-e-text h5,
+  .w-e-text table,
+  .w-e-text pre {
+    margin: 5px 0px;
+  }
+
+  .w-e-text-container .placeholder {
+    font-size: @p-font-size-mini;
+  }
+
+  .w-e-toolbar p,
+  .w-e-text-container p,
+  .w-e-menu-panel p {
+    font-size: @p-font-size-mini !important;
+  }
+}

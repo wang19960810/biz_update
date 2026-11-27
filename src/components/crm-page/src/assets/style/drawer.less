@@ -1,0 +1,117 @@
+.p-drawer {
+  .ant-drawer-header {
+    padding: @p-model-header-padding;
+  }
+
+  .ant-drawer-title {
+    font-size: @p-font-size-lg;
+  }
+
+  .ant-drawer-close {
+    width: 56px;
+    height: 56px;
+  }
+
+  .ant-drawer-wrapper-body {
+    display: flex;
+    flex-direction: column;
+    .ant-drawer-body {
+      height: 100%;
+      padding: 0;
+    }
+  }
+  .drawer-container {
+    height: 100%;
+    margin: 0;
+    padding: @p-model-body-padding;
+    box-sizing: border-box;
+  }
+  .dialog-style {
+    height: 100%;
+  }
+
+  .dialog-footer {
+    position: absolute;
+    bottom: 0;
+    right: 0;
+    left: 0;
+    padding: 20px;
+    display: flex;
+    justify-content: flex-end;
+    z-index: 99;
+    background-color: white;
+    border-top: 1px solid rgb(228, 228, 228);
+  }
+
+  .drawer-scrollbar {
+    overflow-x: hidden;
+    max-height: calc(100vh - 128px);
+    height: calc(100vh - 128px);
+  }
+
+  &.ant-drawer-custom-set-container,
+  &.ant-empty-drawer-custom-set-container,
+  &.ant-full-drawer-custom-set-container {
+    position: absolute;
+    overflow: hidden;
+    .drawer-scrollbar {
+      max-height: calc(100vh - 215px);
+      height: calc(100vh - 215px);
+    }
+  }
+
+  &.no-footer {
+    .drawer-scrollbar {
+      max-height: calc(100vh - 141px);
+      height: calc(100vh - 141px);
+    }
+  }
+
+  &-mini {
+    .ant-drawer-header {
+      padding: @p-model-header-padding-mini;
+    }
+    .ant-drawer-title {
+      font-size: @p-font-size;
+      line-height: @p-font-size;
+    }
+    .ant-drawer-close {
+      width: 38px;
+      height: 38px;
+      line-height: 38px;
+    }
+    .drawer-container {
+      padding: @p-model-body-padding-mini;
+    }
+
+    .dialog-footer {
+      padding: @p-model-footer-padding-mini;
+      .el-button--small,
+      .el-button--small.is-round {
+        padding: @p-form-button-padding-mini;
+      }
+    }
+  }
+}
+
+.page-responsive-mini {
+  .p-drawer {
+    &.ant-drawer-custom-set-container,
+    &.ant-empty-drawer-custom-set-container,
+    &.ant-full-drawer-custom-set-container {
+      position: absolute;
+      overflow: hidden;
+      .drawer-scrollbar {
+        max-height: calc(100vh - 160px);
+        height: calc(100vh - 160px);
+      }
+    }
+
+    &.no-footer {
+      .drawer-scrollbar {
+        max-height: calc(100vh - 108px);
+        height: calc(100vh - 108px);
+      }
+    }
+  }
+}

@@ -1,3 +1,4 @@
+import { access } from 'node:fs/promises'
 import path from 'node:path'
 
 import {
@@ -138,10 +139,31 @@ export const handleSync = async (request, response) => {
 // 返回 PageBuilder 当前本地数据库内容。
 export const handleDatabase = async (_request, response) => {
   const database = await readJsonFile(DATABASE_PATH)
+  const menus = Array.isArray(database?.tables?.menus) ? database.tables.menus : []
+  const artifacts = Array.isArray(database?.tables?.artifacts) ? database.tables.artifacts : []
+  const targetPaths = new Set([
+    ...menus.map(item => item?.targetPath),
+    ...artifacts.filter(item => item?.copyable).map(item => item?.targetPath)
+  ].filter(Boolean))
+  const existingTargetPaths = []
+
+  for (const targetPath of targetPaths) {
+    try {
+      await access(path.join(REPO_ROOT, targetPath))
+      existingTargetPaths.push(targetPath)
+    } catch {
+      // 目标文件或目录不存在时不补建，由前端提示用户。
+    }
+  }
+
   sendJson(response, 200, {
     code: 0,
     message: 'ok',
-    data: database
+    data: {
+      ...database,
+      repoRoot: REPO_ROOT,
+      existingTargetPaths
+    }
   })
 }
 

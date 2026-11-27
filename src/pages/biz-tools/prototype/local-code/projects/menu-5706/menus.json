@@ -1,0 +1,94 @@
+{
+  "projectId": "proj_menu_5706",
+  "projectCode": "menu-5706",
+  "projectName": "菜单",
+  "menus": [
+    {
+      "menuId": "menu-28985d4e-a009-4ccd-9aa1-75ba57fa548b",
+      "menuCode": "CRM20260823043171",
+      "menuName": "菜单",
+      "fileName": "menu",
+      "builderType": "folder",
+      "pageConfig": null,
+      "parentMenuCode": "",
+      "menuContainerPath": "src/pages/biz-tools/prototype/local-code/projects/menu-5706",
+      "menuChildrenPath": "src/pages/biz-tools/prototype/local-code/projects/menu-5706/children",
+      "pageId": "",
+      "resource": "",
+      "icon": null,
+      "submitStatus": "draft",
+      "checked": false,
+      "sortIndex": 1,
+      "children": [
+        {
+          "menuId": "menu-79bc5a25-e5f5-4547-a021-53412d1349d5",
+          "menuCode": "CRM20260823055147",
+          "menuName": "menu1",
+          "fileName": "menu1",
+          "builderType": "folder",
+          "pageConfig": null,
+          "parentMenuCode": "CRM20260823043171",
+          "menuContainerPath": "src/pages/biz-tools/prototype/local-code/projects/menu-5706/children/menu1-4553",
+          "menuChildrenPath": "src/pages/biz-tools/prototype/local-code/projects/menu-5706/children/menu1-4553/children",
+          "pageId": "",
+          "resource": "",
+          "icon": null,
+          "submitStatus": "draft",
+          "checked": false,
+          "sortIndex": 1,
+          "children": []
+        },
+        {
+          "menuId": "menu-a49503aa-3286-4fb4-8a16-a537c2ddbcd2",
+          "menuCode": "CRM20260824042781",
+          "menuName": "页面1",
+          "fileName": "page1",
+          "builderType": "page",
+          "pageConfig": null,
+          "parentMenuCode": "CRM20260823043171",
+          "menuContainerPath": "",
+          "menuChildrenPath": "",
+          "pageId": "page_crm20260824042781",
+          "resource": "",
+          "icon": null,
+          "submitStatus": "draft",
+          "checked": false,
+          "sortIndex": 2,
+          "children": [
+            {
+              "menuId": "menu-2891f67c-511b-4976-8d90-7cae794fe600",
+              "menuCode": "CRM20261127863412",
+              "menuName": "主列表",
+              "fileName": "main-table",
+              "builderType": "list",
+              "pageConfig": {
+                "apiUrl": null,
+                "apiUrlRequestMapping": "",
+                "configSource": "",
+                "configSourceName": "",
+                "functionCode": "CRM20261127863412",
+                "functionName": "主列表",
+                "functionType": "1",
+                "parentCode": "CRM20260824042781",
+                "parentName": "主列表",
+                "remark": "",
+                "systemOfConfigSource": "",
+                "isPrimaryList": true
+              },
+              "parentMenuCode": "CRM20260824042781",
+              "menuContainerPath": "",
+              "menuChildrenPath": "",
+              "pageId": "",
+              "resource": "",
+              "icon": null,
+              "submitStatus": "draft",
+              "checked": false,
+              "sortIndex": 1,
+              "children": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

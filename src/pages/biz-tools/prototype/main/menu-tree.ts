@@ -374,7 +374,16 @@ const filterTree = (nodes: MenuItem[], keyword: string): MenuItem[] => {
   }
 
   const matchesNode = (node: MenuItem) => {
-    return [node.comment, node.code, node.resource, node.competenceCode, node.tag]
+    return [
+      node.comment,
+      node.code,
+      node.resource,
+      node.competenceCode,
+      node.tag,
+      node.fileName,
+      node.pageConfig?.functionCode,
+      node.pageConfig?.functionName
+    ]
       .filter(Boolean)
       .some(value => String(value).toLowerCase().includes(normalizedKeyword))
   }

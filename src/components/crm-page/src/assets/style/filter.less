@@ -1,0 +1,130 @@
+.common-filters {
+  .title {
+    font-size: @p-font-size-lg;
+    font-weight: 600;
+  }
+
+  .ant-modal-wrap {
+    top: 65px;
+    bottom: unset;
+
+    .common-filter-modal {
+      position: relative;
+
+      > .ant-modal-content > .ant-modal-body > .dialog-style {
+        padding-bottom: 90px;
+
+        > .modal-scrollbar.el-scrollbar__wrap {
+          overflow-y: scroll;
+          max-height: 60vh;
+
+          .vxe-form--item .el-select .el-select__tags {
+            max-width: unset !important;
+          }
+        }
+      }
+    }
+  }
+
+  &-select {
+    width: calc(100vw / 6 - 7px);
+    .el-scrollbar ul {
+      > li.common-filters-select-item {
+        > div {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          span.b-icon {
+            display: flex;
+            align-items: center;
+            width: 20px;
+            height: 20px;
+            padding: 4px;
+            border-radius: 0;
+            color: #e49494;
+            border-radius: 50%;
+            background-color: transparent;
+            transition: all 0.3s ease-in-out;
+
+            &:hover {
+              background-color: #e49494;
+              color: #fff;
+            }
+          }
+        }
+      }
+
+      > li.el-select-dropdown__item:not(.common-filters-select-item):last-child {
+        color: #409eff;
+
+        &:has(.select-has-item) {
+          border-top: 1px solid #e4e4e4;
+        }
+
+        > div {
+          display: flex;
+          align-items: center;
+          gap: 0 3px;
+        }
+      }
+    }
+  }
+
+  &-footer {
+    position: absolute;
+    bottom: 0;
+    right: 0;
+    left: 0;
+    padding: 20px;
+    display: flex;
+    justify-content: flex-end;
+    z-index: 99;
+    background-color: white;
+    border-top: 1px solid rgb(228, 228, 228);
+
+    &-close {
+      display: flex;
+      align-items: center;
+      margin-left: 10px;
+      gap: 0 5px;
+      cursor: pointer;
+
+      i {
+        transform: rotate(-90deg);
+        color: #409eff;
+      }
+    }
+  }
+
+  &-close {
+    position: absolute;
+    right: 16px;
+    top: 16px;
+    cursor: pointer;
+    z-index: 2;
+
+    > i {
+      font-size: 24px;
+    }
+  }
+
+  &.size-mini {
+    .title {
+      font-size: @p-font-size-mini;
+    }
+
+    .common-filters-close {
+      > i {
+        font-size: 18px;
+      }
+    }
+
+    .common-filters-footer {
+      padding: 14px 20px;
+    }
+
+    .common-filters-footer-close {
+      font-size: @p-font-size-mini;
+    }
+  }
+}

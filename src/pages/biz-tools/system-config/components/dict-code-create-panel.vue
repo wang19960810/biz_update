@@ -2,6 +2,7 @@
 const emit = defineEmits<{
   (e: 'render-ready'): void
   (e: 'open-create-dialog'): void
+  (e: 'open-copy-dialog'): void
 }>()
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
@@ -9,6 +10,7 @@ import { ElMessage } from 'element-plus'
 import { instance } from "@src/server/index.ts";
 import { useDictCodeStore, useTransferMenuGlobalStore } from "@src/store/transfer-menu";
 import { useServeStore } from "@src/store/serveStoreState.ts";
+import { timeSort } from "@src/units/tool.ts";
 import type { DictCode } from "../../types/index.d.ts";
 
 type DictCodeTableRow = DictCode & {
@@ -131,13 +133,17 @@ const loadSystemSources = async () => {
 }
 
 const buildTableRows = (dictCodes: DictCode[]) => {
-  return dictCodes.map<DictCodeTableRow>(item => {
+  const rows = dictCodes.map<DictCodeTableRow>(item => {
     return {
       ...item,
       syncKey: buildSyncKey(item)
     }
   })
+
+  // 先对全量结果按修改时间倒序，再执行筛选和分页，确保最新数据始终靠前。
+  return timeSort(rows, 'modifyTime') as DictCodeTableRow[]
 }
+
 
 const queryDictCodes = async () => {
   const currentRequestVersion = ++requestVersion
@@ -314,6 +320,9 @@ onBeforeUnmount(() => {
             </el-button>
             <el-button type="primary" @click="emit('open-create-dialog')">
               新增数据字典
+            </el-button>
+            <el-button type="primary" @click="emit('open-copy-dialog')">
+              复制数据字典
             </el-button>
           </div>
           <div class="toolbar-stats">

@@ -1,19 +1,20 @@
 <template>
-  <aside class="right-panel" :class="{ 'is-collapsed': isCollapsed }">
+  <aside
+    v-show="!isCollapsed"
+    ref="panelRef"
+    class="right-panel"
+    :style="{ width: `${panelWidth}px` }"
+  >
+    <!-- 左边缘拖拽手柄：拖动调整浮动面板宽度，最大不超过画布宽度。 -->
+    <div class="panel-resize-handle" @pointerdown="startResize" />
     <div class="panel-header">
-      <span v-if="!isCollapsed">属性设置</span>
-      <el-button
-        text
-        size="small"
-        class="panel-collapse-btn"
-        :icon="isCollapsed ? icons.Expand : icons.Fold"
-        @click="toggleCollapsed"
-      />
+      <span>属性设置</span>
     </div>
 
-    <el-scrollbar v-if="!isCollapsed" class="panel-body">
+    <el-scrollbar class="panel-body">
       <template v-if="component">
-        <div class="config-section">
+        <!-- 列聚焦模式下隐藏基础信息：表单内已有只读的功能名称/编码。 -->
+        <div v-if="!isColumnFocus" class="config-section">
           <h3 class="section-title">基础信息</h3>
           <el-form label-position="right" label-width="72px" size="small">
             <div class="base-info-grid">
@@ -28,91 +29,176 @@
         </div>
 
         <div v-if="component.type === 'table'" class="config-section">
-          <h3 class="section-title">列表配置</h3>
-          <el-form label-position="right" label-width="86px" size="small">
-            <el-form-item label="选择模式">
-              <el-radio-group v-model="tableConfig.selectionMode">
-                <el-radio value="none">无</el-radio>
-                <el-radio value="single">单选</el-radio>
-                <el-radio value="multiple">多选</el-radio>
-              </el-radio-group>
-            </el-form-item>
-          </el-form>
-
-          <div class="sub-toolbar">
-            <span>列配置</span>
-            <el-button text type="primary" @click="addTableColumn">新增列</el-button>
-          </div>
-
-          <div class="column-overview">
-            <div class="column-overview-head column-overview-grid">
-              <span>显示</span>
-              <span>名称</span>
-              <span>字段名</span>
-              <span>查询</span>
-              <span>搜索组件类型</span>
-              <span>数据字典</span>
-              <span>导出</span>
-              <span>操作</span>
+          <!-- 列聚焦视图：点画布表头进入，只展示当前列的全部属性，改为纵向单列表单。 -->
+          <template v-if="isColumnFocus">
+            <div class="sub-toolbar focus-toolbar">
+              <el-button text type="primary" @click="exitColumnFocus">← 返回列表配置</el-button>
             </div>
 
-            <div class="column-config-list">
-              <div
-                v-for="(col, index) in tableConfig.columns"
-                :key="index"
-                class="column-overview-row column-overview-grid"
-                :class="{ 'is-active': selectedTableColumnIndex === index }"
-                @click="selectTableColumn(index)"
-              >
-                <div class="switch-cell">
-                  <el-switch v-model="col.visible" />
-                </div>
-                <el-input v-model="col.label" size="small" placeholder="名称" />
-                <el-input v-model="col.prop" size="small" placeholder="字段名" />
-                <div class="switch-cell">
-                  <el-switch v-model="col.search" />
-                </div>
-                <el-select v-model="col.searchType" size="small" placeholder="类型">
-                  <el-option
-                    v-for="option in searchTypeOptions"
-                    :key="option.value"
-                    :label="option.label"
-                    :value="option.value"
+            <div v-if="selectedTableColumn" class="column-focus-form">
+              <el-form label-position="right" label-width="96px" size="small" class="column-focus-grid">
+                <el-form-item label="名称">
+                  <el-input v-model="selectedTableColumn.label" placeholder="列名称" />
+                </el-form-item>
+                <el-form-item label="字段名">
+                  <el-input v-model="selectedTableColumn.prop" placeholder="字段名" />
+                </el-form-item>
+                <el-form-item label="是否显示">
+                  <el-switch v-model="selectedTableColumn.visible" />
+                </el-form-item>
+                <el-form-item label="是否查询">
+                  <el-switch v-model="selectedTableColumn.search" />
+                </el-form-item>
+                <el-form-item label="搜索组件类型">
+                  <el-select v-model="selectedTableColumn.searchType" placeholder="类型" class="full-width-input">
+                    <el-option
+                      v-for="option in searchTypeOptions"
+                      :key="option.value"
+                      :label="option.label"
+                      :value="option.value"
+                    />
+                  </el-select>
+                </el-form-item>
+                <el-form-item label="数据字典">
+                  <el-input v-model="selectedTableColumn.dictCode" placeholder="字典编码" />
+                </el-form-item>
+                <el-form-item label="是否导出">
+                  <el-switch v-model="selectedTableColumn.columnExport" />
+                </el-form-item>
+                <el-form-item label="点击查看">
+                  <el-switch v-model="selectedTableColumn.clickView" />
+                </el-form-item>
+                <el-form-item label="参与统计">
+                  <el-switch v-model="selectedTableColumn.statistic" />
+                </el-form-item>
+                <el-form-item label="固定方向">
+                  <el-select v-model="selectedTableColumn.fixed" class="full-width-input">
+                    <el-option label="不固定" value="" />
+                    <el-option label="左侧" value="left" />
+                    <el-option label="右侧" value="right" />
+                  </el-select>
+                </el-form-item>
+                <el-form-item label="列宽">
+                  <el-input-number v-model="selectedTableColumn.width" :min="0" controls-position="right" />
+                </el-form-item>
+                <el-form-item label="最小宽度">
+                  <el-input-number v-model="selectedTableColumn.minWidth" :min="0" controls-position="right" />
+                </el-form-item>
+                <el-form-item label="显示顺序">
+                  <el-input-number
+                    :model-value="selectedTableColumn.displayOrder ?? selectedTableColumnIndex + 1"
+                    :min="0"
+                    controls-position="right"
+                    @update:model-value="(value: number | undefined) => { if (selectedTableColumn && typeof value === 'number') selectedTableColumn.displayOrder = value }"
                   />
-                </el-select>
-                <el-input v-model="col.dictCode" size="small" placeholder="字典编码" />
-                <div class="switch-cell">
-                  <el-switch v-model="col.columnExport" />
-                </div>
-                <div class="action-cell">
-                  <el-button link type="danger" @click.stop="removeTableColumn(index)">删除</el-button>
-                </div>
-              </div>
+                </el-form-item>
+                <el-form-item label="多值分隔符">
+                  <el-input v-model="selectedTableColumn.multilineSeparatorInfo" placeholder="分隔符配置" />
+                </el-form-item>
+              </el-form>
             </div>
-          </div>
+            <div v-else class="empty-state">当前列已被删除</div>
+          </template>
 
-          <div v-if="selectedTableColumn" class="config-section detail-section">
+          <!-- 列表整体属性视图：点组件非表头区域进入。 -->
+          <template v-else>
+            <h3 class="section-title">列表配置</h3>
+            <el-form label-position="right" label-width="86px" size="small">
+              <el-form-item label="列表宽度">
+                <el-input-number
+                  :model-value="tableConfig.width"
+                  :min="0"
+                  :step="100"
+                  controls-position="right"
+                  placeholder="自适应"
+                  @update:model-value="(value: number | undefined) => { tableConfig.width = value ?? undefined }"
+                />
+                <span class="width-tip">留空则铺满画布，列多时表格自身滚动</span>
+              </el-form-item>
+              <el-form-item label="选择模式">
+                <el-radio-group v-model="tableConfig.selectionMode">
+                  <el-radio value="none">无</el-radio>
+                  <el-radio value="single">单选</el-radio>
+                  <el-radio value="multiple">多选</el-radio>
+                </el-radio-group>
+              </el-form-item>
+            </el-form>
+
             <div class="sub-toolbar">
-              <span>完整属性</span>
-              <span class="detail-tip">当前字段：{{ selectedTableColumn.label || `列 ${selectedTableColumnIndex + 1}` }}</span>
-            </div>
-            <div class="detail-tip detail-note">
-              功能名称 / 功能编码继承当前页面，仅配置名称和编码。
+              <span>列配置</span>
+              <el-button text type="primary" @click="addTableColumn">新增列</el-button>
             </div>
 
-            <div class="column-detail-form">
-              <div class="column-detail-grid">
-                <div class="detail-field">
-                  <span class="detail-label">名称</span>
-                  <div class="detail-control"><el-input v-model="selectedTableColumn.label" placeholder="列名称" /></div>
-                </div>
-                <div class="detail-field">
-                  <span class="detail-label">字段名</span>
-                  <div class="detail-control"><el-input v-model="selectedTableColumn.prop" placeholder="字段名" /></div>
+            <div class="column-overview">
+              <div class="column-overview-head column-overview-grid">
+                <span>显示</span>
+                <span>名称</span>
+                <span>字段名</span>
+                <span>查询</span>
+                <span>搜索组件类型</span>
+                <span>数据字典</span>
+                <span>导出</span>
+                <span>操作</span>
+              </div>
+
+              <div class="column-config-list">
+                <div
+                  v-for="(col, index) in tableConfig.columns"
+                  :key="index"
+                  class="column-overview-row column-overview-grid"
+                  :class="{ 'is-active': selectedTableColumnIndex === index }"
+                  @click="selectTableColumn(index)"
+                >
+                  <div class="switch-cell">
+                    <el-switch v-model="col.visible" />
+                  </div>
+                  <el-input v-model="col.label" size="small" placeholder="名称" />
+                  <el-input v-model="col.prop" size="small" placeholder="字段名" />
+                  <div class="switch-cell">
+                    <el-switch v-model="col.search" />
+                  </div>
+                  <el-select v-model="col.searchType" size="small" placeholder="类型">
+                    <el-option
+                      v-for="option in searchTypeOptions"
+                      :key="option.value"
+                      :label="option.label"
+                      :value="option.value"
+                    />
+                  </el-select>
+                  <el-input v-model="col.dictCode" size="small" placeholder="字典编码" />
+                  <div class="switch-cell">
+                    <el-switch v-model="col.columnExport" />
+                  </div>
+                  <div class="action-cell">
+                    <el-button link type="danger" @click.stop="removeTableColumn(index)">删除</el-button>
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
+
+            <div v-if="selectedTableColumn" class="config-section detail-section">
+              <div class="sub-toolbar">
+                <span>完整属性</span>
+                <span class="detail-tip">当前字段：{{ selectedTableColumn.label || `列 ${selectedTableColumnIndex + 1}` }}</span>
+              </div>
+              <div class="detail-tip detail-note">
+                功能名称 / 功能编码继承当前页面，仅配置名称和编码。
+              </div>
+
+              <div class="column-detail-form">
+                <div class="column-detail-grid">
+                  <div class="detail-field">
+                    <span class="detail-label">名称</span>
+                    <div class="detail-control"><el-input v-model="selectedTableColumn.label" placeholder="列名称" /></div>
+                  </div>
+                  <div class="detail-field">
+                    <span class="detail-label">字段名</span>
+                    <div class="detail-control"><el-input v-model="selectedTableColumn.prop" placeholder="字段名" /></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </template>
         </div>
 
         <div v-else-if="component.type === 'button'" class="config-section">
@@ -129,7 +215,7 @@
                 <el-button link type="danger" @click="removeButton(index)">删除</el-button>
               </div>
 
-              <el-form label-position="right" label-width="86px" size="small">
+              <el-form label-position="right" label-width="86px" size="small" class="button-form-grid">
                 <el-row :gutter="12">
                   <el-col :span="12">
                     <el-form-item label="按钮名称">
@@ -231,7 +317,6 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import * as ElementPlusIconsVue from '@element-plus/icons-vue'
 
 import {
   createDefaultButtonConfig,
@@ -254,30 +339,35 @@ const props = defineProps<{
   tableColumnIndex?: number
   pageConfig?: PageConfig | null
   collapsed?: boolean
+  columnFocusMode?: boolean
+  width?: number
 }>()
 
-// 属性面板向父级同步列选择和面板折叠状态。
+// 属性面板向父级同步列选择、折叠状态、列聚焦视图和面板宽度。
 const emit = defineEmits<{
   (event: 'update:tableColumnIndex', index: number): void
   (event: 'update:collapsed', collapsed: boolean): void
+  (event: 'update:columnFocusMode', value: boolean): void
+  (event: 'update:width', width: number): void
 }>()
+
+// 面板根节点用于测量画布可用宽度， clamp 拖拽宽度。
+const panelRef = ref<HTMLElement | null>(null)
+// 浮动面板当前宽度，由父级双向绑定。
+const panelWidth = computed(() => props.width ?? 720)
 
 // 当前正在编辑的画布组件。
 const component = computed(() => props.component)
 // 右侧属性面板是否处于折叠状态。
 const isCollapsed = computed(() => props.collapsed === true)
+// 是否处于列聚焦视图（由画布表头点击进入）。
+const isColumnFocus = computed(() => props.columnFocusMode === true)
 // 当前列表面板选中的列下标。
 const selectedTableColumnIndex = ref(props.tableColumnIndex ?? 0)
 // 从页面配置继承展示用的功能名称。
 const pageFunctionName = computed(() => props.pageConfig?.functionName || '')
 // 从页面配置继承展示用的功能编码。
 const pageFunctionCode = computed(() => props.pageConfig?.functionCode || '')
-
-// 属性面板自身使用的折叠和展开图标。
-const icons = {
-  Fold: ElementPlusIconsVue.Fold,
-  Expand: ElementPlusIconsVue.Expand
-}
 
 // 读取列表组件配置；当前组件不是列表时返回默认配置。
 const tableConfig = computed<TableComponentConfig>(() => component.value?.type === 'table'
@@ -342,9 +432,44 @@ const selectTableColumn = (index: number) => {
   emit('update:tableColumnIndex', index)
 }
 
-// 切换右侧属性面板的折叠状态。
-const toggleCollapsed = () => {
-  emit('update:collapsed', !isCollapsed.value)
+// 面板最小宽度。
+const MIN_PANEL_WIDTH = 360
+// 正在拖拽调整宽度时的上下文。
+let resizeContext: { startX: number; startWidth: number; maxWidth: number } | null = null
+
+// 左边缘拖拽手柄按下：面板贴右，向左拖 = 变宽，向右拖 = 变窄。
+const startResize = (event: PointerEvent) => {
+  const host = panelRef.value?.parentElement
+  const maxWidth = host?.clientWidth ?? window.innerWidth
+  resizeContext = {
+    startX: event.clientX,
+    startWidth: panelWidth.value,
+    maxWidth
+  }
+  window.addEventListener('pointermove', handleResizeMove)
+  window.addEventListener('pointerup', stopResize)
+  event.preventDefault()
+}
+
+// 拖拽过程中按鼠标位移计算新宽度，并限制在最小宽度与画布宽度之间。
+const handleResizeMove = (event: PointerEvent) => {
+  if (!resizeContext) return
+  const delta = resizeContext.startX - event.clientX
+  const next = resizeContext.startWidth + delta
+  const clamped = Math.max(MIN_PANEL_WIDTH, Math.min(next, resizeContext.maxWidth))
+  emit('update:width', Math.round(clamped))
+}
+
+// 松开鼠标结束拖拽。
+const stopResize = () => {
+  resizeContext = null
+  window.removeEventListener('pointermove', handleResizeMove)
+  window.removeEventListener('pointerup', stopResize)
+}
+
+// 从列聚焦视图返回列表整体属性视图。
+const exitColumnFocus = () => {
+  emit('update:columnFocusMode', false)
 }
 
 // 在列表末尾新增一列并选中它。
@@ -416,21 +541,46 @@ const removeHeaderStat = (index: number) => {
 </script>
 
 <style scoped>
+/* 属性面板与画布同级，绝对定位浮在画布之上；宽度由父级绑定，可拖拽调整。 */
 .right-panel {
-  flex: 0 0 720px;
-  width: 720px;
-  min-width: 720px;
+  position: absolute;
+  top: 60px;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  max-width: 100%;
   background-color: #fff;
   min-height: 0;
   border-left: 1px solid #e4e7ed;
+  box-shadow: -4px 0 16px rgba(31, 45, 61, 0.1);
   display: flex;
   flex-direction: column;
 }
 
-.right-panel.is-collapsed {
-  flex-basis: 48px;
-  width: 48px;
-  min-width: 48px;
+/* 左边缘拖拽手柄，鼠标移上去显示可调整宽度的光标。 */
+.panel-resize-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -4px;
+  width: 8px;
+  z-index: 21;
+  cursor: col-resize;
+}
+
+.panel-resize-handle::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 3px;
+  width: 2px;
+  background: transparent;
+  transition: background 0.2s ease;
+}
+
+.panel-resize-handle:hover::after {
+  background: #1677ff;
 }
 
 .panel-header {
@@ -443,18 +593,8 @@ const removeHeaderStat = (index: number) => {
   border-bottom: 1px solid #e4e7ed;
 }
 
-.right-panel.is-collapsed .panel-header {
-  justify-content: center;
-  padding: 0;
-}
-
 .panel-body {
   padding: 20px;
-}
-
-.panel-collapse-btn {
-  flex-shrink: 0;
-  padding: 0;
 }
 
 .config-section {
@@ -466,11 +606,12 @@ const removeHeaderStat = (index: number) => {
   color: #909399;
   margin-bottom: 12px;
   font-weight: normal;
+  text-align: left;
 }
 
 .base-info-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 12px 16px;
 }
 
@@ -599,6 +740,67 @@ const removeHeaderStat = (index: number) => {
   margin-bottom: 12px;
 }
 
+.width-tip {
+  margin-left: 10px;
+  color: #8a94a6;
+  font-size: 12px;
+}
+
+/* 列聚焦视图：只留返回按钮，内部属性一行两个按合理宽度换行。 */
+.focus-toolbar {
+  justify-content: flex-start;
+  margin-bottom: 14px;
+}
+
+.column-focus-form {
+  padding: 16px;
+  border: 1px solid #e8ecf1;
+  border-radius: 10px;
+  background: #fafbfd;
+}
+
+.column-focus-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 4px 20px;
+}
+
+.column-focus-form :deep(.el-form-item) {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.column-focus-form :deep(.el-form-item:last-child) {
+  margin-bottom: 0;
+}
+
+.column-focus-form :deep(.el-form-item__label) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  text-align: right;
+  padding: 0 12px 0 0;
+}
+
+.column-focus-form :deep(.el-form-item__content) {
+  flex: 1;
+  min-width: 0;
+  margin-left: 0 !important;
+  display: flex;
+  align-items: center;
+}
+
+.column-focus-form :deep(.el-input),
+.column-focus-form :deep(.el-select) {
+  width: 100%;
+}
+
+.column-focus-form :deep(.el-input-number) {
+  width: 100%;
+}
+
 .full-width-input {
   width: 100%;
 }
@@ -608,6 +810,18 @@ const removeHeaderStat = (index: number) => {
   border: 1px solid #e8ecf1;
   border-radius: 10px;
   background: #fafbfd;
+}
+
+/* 按钮表单的两列栅格随面板宽度自动换行，窄面板退化为单列。 */
+.button-form-grid :deep(.el-row) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 0 12px;
+}
+
+.button-form-grid :deep(.el-col) {
+  max-width: 100%;
+  flex: 1 1 230px;
 }
 
 .button-card-head {

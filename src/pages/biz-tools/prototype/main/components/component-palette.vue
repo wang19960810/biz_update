@@ -1,10 +1,17 @@
 <template>
-  <section class="component-palette">
+  <section class="component-palette" :class="{ 'is-collapsed': isCollapsed }">
     <div class="palette-header">
-      <span class="palette-title">组件</span>
+      <span v-if="!isCollapsed" class="palette-title">组件</span>
+      <el-button
+        text
+        size="small"
+        class="palette-collapse-btn"
+        :icon="isCollapsed ? Expand : Fold"
+        @click="toggleCollapsed"
+      />
     </div>
 
-    <el-scrollbar class="palette-body">
+    <el-scrollbar v-if="!isCollapsed" class="palette-body">
       <div class="component-list">
         <div
           v-for="comp in visibleItems"
@@ -89,12 +96,62 @@
         <el-button type="primary" @click="confirmTableConfig">确定</el-button>
       </template>
     </el-dialog>
+
+    <!-- 按钮基础字段配置；扩展属性与事件后续补充。 -->
+    <el-dialog
+      v-model="buttonConfigVisible"
+      title="新增按钮"
+      width="560px"
+      @close="resetButtonConfig"
+    >
+      <el-form :model="buttonConfig" label-width="110px" size="small">
+        <el-form-item label="按钮名称" required>
+          <el-input v-model="buttonConfig.buttonName" placeholder="例如 新增" />
+        </el-form-item>
+        <el-form-item label="按钮编码" required>
+          <el-input v-model="buttonConfig.buttonCode" placeholder="例如 create" />
+        </el-form-item>
+        <el-form-item label="名称">
+          <el-input v-model="buttonConfig.name" placeholder="兼容字段，默认同按钮名称" />
+        </el-form-item>
+        <el-form-item label="显示顺序">
+          <el-input-number v-model="buttonConfig.buttonOrder" :min="1" controls-position="right" />
+        </el-form-item>
+        <el-form-item label="按钮样式">
+          <el-select v-model="buttonConfig.buttonType" class="w-full">
+            <el-option label="默认" value="default" />
+            <el-option label="主要" value="primary" />
+            <el-option label="成功" value="success" />
+            <el-option label="警告" value="warning" />
+            <el-option label="危险" value="danger" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="系统类型">
+          <el-input v-model="buttonConfig.type" placeholder="例如 button" />
+        </el-form-item>
+        <el-form-item label="父级编码">
+          <el-input v-model="buttonConfig.parentCode" />
+        </el-form-item>
+        <el-form-item label="分配功能编码">
+          <el-input v-model="buttonConfig.assignFunctionCode" />
+        </el-form-item>
+        <el-form-item label="是否显示">
+          <el-switch v-model="buttonConfig.visible" />
+        </el-form-item>
+      </el-form>
+
+      <template #footer>
+        <el-button @click="buttonConfigVisible = false">取消</el-button>
+        <el-button type="primary" @click="confirmButtonConfig">确定</el-button>
+      </template>
+    </el-dialog>
   </section>
 </template>
 
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
+import { Expand, Fold } from '@element-plus/icons-vue'
 
 import {
   componentPaletteItems,
@@ -102,6 +159,7 @@ import {
   createDefaultTableColumnConfig
 } from '../component-presets'
 import type {
+  ButtonItemConfig,
   CanvasComponentType,
   ComponentCreatePayload,
   TableComponentConfig
@@ -111,12 +169,18 @@ import type { ComponentPaletteItem } from '../component-presets'
 // 组件选择器接收当前页面类型，用于过滤可用组件。
 const props = defineProps<{
   contextType: 'list' | 'form' | null
+  collapsed?: boolean
 }>()
 
-// 组件选择器向画布发送新组件配置。
+// 组件选择器向画布发送新组件配置，并同步折叠状态。
 const emit = defineEmits<{
   (event: 'create', payload: ComponentCreatePayload): void
+  (event: 'update:collapsed', collapsed: boolean): void
 }>()
+
+// 组件面板是否折叠。
+const isCollapsed = computed(() => props.collapsed === true)
+const toggleCollapsed = () => emit('update:collapsed', !isCollapsed.value)
 
 // 根据列表或表单上下文计算当前可展示的组件。
 const visibleItems = computed(() => {
@@ -132,10 +196,15 @@ const handleDragStart = (event: DragEvent, comp: ComponentPaletteItem) => {
   }
 }
 
-// 点击卡片时，列表走配置弹窗，按钮和自定义表头直接创建默认组件。
+// 点击卡片时，列表和按钮走配置弹窗，自定义表头直接创建默认组件。
 const handleItemClick = (type: CanvasComponentType) => {
   if (type === 'table') {
     openTableConfig('click')
+    return
+  }
+
+  if (type === 'button') {
+    openButtonConfig('click')
     return
   }
 
@@ -221,8 +290,65 @@ const openTableConfig = (source: ComponentCreatePayload['source'] = 'click') => 
   tableConfigVisible.value = true
 }
 
+// 按钮配置弹窗状态与草稿。
+const buttonConfigVisible = ref(false)
+const buttonConfigSource = ref<ComponentCreatePayload['source']>('click')
+
+const createButtonDraft = (): ButtonItemConfig => ({
+  assignFunctionCode: '',
+  buttonCode: '',
+  buttonName: '',
+  buttonOrder: 1,
+  buttonType: 'default',
+  name: '',
+  parentCode: '',
+  type: 'button',
+  visible: true
+})
+
+const buttonConfig = reactive<ButtonItemConfig>(createButtonDraft())
+
+const resetButtonConfig = () => {
+  Object.assign(buttonConfig, createButtonDraft())
+}
+
+// 校验按钮基础字段并通知画布创建一个只含该按钮的组件。
+const confirmButtonConfig = () => {
+  if (!buttonConfig.buttonName.trim()) {
+    ElMessage.warning('请输入按钮名称')
+    return
+  }
+
+  if (!buttonConfig.buttonCode.trim()) {
+    ElMessage.warning('请输入按钮编码')
+    return
+  }
+
+  emit('create', {
+    type: 'button',
+    config: {
+      buttons: [{
+        ...buttonConfig,
+        name: buttonConfig.name.trim() || buttonConfig.buttonName.trim()
+      }]
+    },
+    source: buttonConfigSource.value
+  })
+
+  buttonConfigVisible.value = false
+  resetButtonConfig()
+}
+
+// 打开按钮配置弹窗，拖拽和点击都复用这个入口。
+const openButtonConfig = (source: ComponentCreatePayload['source'] = 'click') => {
+  buttonConfigSource.value = source
+  resetButtonConfig()
+  buttonConfigVisible.value = true
+}
+
 defineExpose({
-  openTableConfig
+  openTableConfig,
+  openButtonConfig
 })
 </script>
 
@@ -238,6 +364,12 @@ defineExpose({
   border-right: 1px solid #e8ecf1;
 }
 
+.component-palette.is-collapsed {
+  flex-basis: 48px;
+  width: 48px;
+  min-width: 48px;
+}
+
 .palette-header {
   display: flex;
   align-items: center;
@@ -247,10 +379,20 @@ defineExpose({
   border-bottom: 1px solid #e8ecf1;
 }
 
+.component-palette.is-collapsed .palette-header {
+  justify-content: center;
+  padding: 16px 0 12px;
+}
+
 .palette-title {
   font-size: 14px;
   font-weight: 600;
   color: #172033;
+}
+
+.palette-collapse-btn {
+  flex-shrink: 0;
+  padding: 0;
 }
 
 .palette-body {
@@ -322,5 +464,9 @@ defineExpose({
 .config-tip {
   color: #8a94a6;
   font-size: 12px;
+}
+
+.w-full {
+  width: 100%;
 }
 </style>

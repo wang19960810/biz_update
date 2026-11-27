@@ -8,6 +8,7 @@ import { ElMessage } from 'element-plus'
 import { instance } from "@src/server/index.ts";
 import { useDictCodeStore, useTransferMenuGlobalStore } from "@src/store/transfer-menu";
 import { useServeStore } from "@src/store/serveStoreState.ts";
+import { timeSort } from "@src/units/tool.ts";
 import type { DictCode } from "../../types/index.d.ts";
 
 type DictCodeTableRow = DictCode & {
@@ -113,13 +114,17 @@ const loadSystemSources = async () => {
 }
 
 const buildTableRows = (dictCodes: DictCode[]) => {
-  return dictCodes.map<DictCodeTableRow>(item => {
+  const rows = dictCodes.map<DictCodeTableRow>(item => {
     return {
       ...item,
       syncKey: buildSyncKey(item)
     }
   })
+
+  // 与新增页签保持一致：全量数据先按修改时间倒序，再进行筛选和分页。
+  return timeSort(rows, 'modifyTime') as DictCodeTableRow[]
 }
+
 
 const queryDictCodes = async () => {
   const currentRequestVersion = ++requestVersion

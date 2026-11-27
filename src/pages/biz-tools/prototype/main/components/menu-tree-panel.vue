@@ -19,6 +19,7 @@ import {
   snapshotLocalMenuList,
   snapshotSystemMenuList,
   exportPageBuilderCode,
+  loadPageBuilderDatabase,
   loadPageBuilderPageData,
   syncPageBuilderMenusToTest,
   syncPageBuilderState,
@@ -37,6 +38,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   (event: 'update:collapsed', value: boolean): void
   (event: 'select', menu: MenuItem | null): void
+  (event: 'edit-config', menu: MenuItem): void
 }>()
 
 const treeStore = usePageBuilderMenuTree()
@@ -46,8 +48,9 @@ const selectedMenu = treeStore.selectedMenu
 // 同步用的勾选 ID 和按父子顺序整理后的待提交列表。
 const checkedMenuIds = treeStore.checkedMenuIds
 const checkedMenuListForSync = treeStore.checkedMenuListForSync
-const treeMenuList = treeStore.treeMenuList
 const flatMenuList = treeStore.flatMenuList
+// 树形表格数据由 store 统一组装，搜索时会保留命中节点的祖先层级。
+const treeMenuList = treeStore.treeMenuList
 const createDraftMenuItem = treeStore.createDraftMenuItem
 const findNextSortIndex = treeStore.findNextSortIndex
 const getDraftById = treeStore.getDraftById
@@ -61,11 +64,13 @@ const setCheckedMenuIds = treeStore.setCheckedMenuIds
 const loadFromDatabase = treeStore.loadFromDatabase
 
 const formVisible = ref(false)
-const formMode = ref<'add-root' | 'add-child' | 'edit'>('add-root')
+const formMode = ref<'add-root' | 'add-child' | 'edit' | 'view'>('add-root')
 const editingId = ref<string | null>(null)
 const formRef = ref<FormInstance>()
-// el-tree 实例，用来回写 / 恢复勾选状态。
-const treeRef = ref<any>(null)
+// 表格实例，用来回写 / 恢复同步勾选状态。
+const tableRef = ref<any>(null)
+// 回写勾选时屏蔽 selection-change，避免循环触发。
+let restoringSelection = false
 // 本地数据库和代码生成同步时的加载态。
 const syncing = ref(false)
 // 页面首次进入时从 database.json 恢复菜单树的加载态。
@@ -91,6 +96,9 @@ const builderTypeOptions: Array<{ label: string; value: PageBuilderMenuType }> =
   { label: '列表', value: 'list' },
   { label: '表单', value: 'form' }
 ]
+
+// 查看模式复用编辑弹窗，但通过表单 disabled 让所有字段只读。
+const isViewMode = computed(() => formMode.value === 'view')
 
 // 已同步菜单的编码不允许再改，避免和系统里已落库的数据不一致。
 const isCodeLocked = computed(() => formMode.value === 'edit' && draft.submitStatus === 'submitted')
@@ -288,17 +296,46 @@ const collapsedProxy = computed({
   set: value => emit('update:collapsed', value)
 })
 
-// 树数据变化后，把本地缓存的勾选状态重新打回树。
-const syncTreeCheckedState = async () => {
-  await nextTick()
-  treeRef.value?.setCheckedKeys?.(checkedMenuIds.value)
+// 扁平化树节点，表格默认展开全部层级。
+const flattenTreeNodes = (nodes: MenuItem[]): MenuItem[] => {
+  return nodes.flatMap(node => [node, ...flattenTreeNodes(node.children || [])])
 }
 
+const visibleMenuIds = computed(() => {
+  return new Set(flattenTreeNodes(treeMenuList.value).map(node => node.id))
+})
+
+// 全部可见行的 key，用于控制树形表格展开状态。
+const expandedRowKeys = computed(() => [...visibleMenuIds.value])
+
+// 菜单数据变化后，把本地缓存的同步勾选状态回写到表格。
+const syncTableSelection = async () => {
+  await nextTick()
+  const table = tableRef.value
+
+  if (!table) {
+    return
+  }
+
+  restoringSelection = true
+  table.clearSelection?.()
+  // 树形表格的行对象是重新组装的节点，按当前可见行回写选中态。
+  flattenTreeNodes(treeMenuList.value)
+    .filter(row => checkedMenuIds.value.includes(row.id))
+    .forEach(row => table.toggleRowSelection?.(row, true))
+  restoringSelection = false
+}
+
+watch(flatMenuList, () => {
+  void syncTableSelection()
+})
+
+watch(checkedMenuIds, () => {
+  void syncTableSelection()
+})
+
 watch(treeMenuList, () => {
-  syncTreeCheckedState()
-}, {
-  deep: true,
-  immediate: true
+  void syncTableSelection()
 })
 
 // 页面初始化只从本地数据库恢复。
@@ -309,7 +346,7 @@ onMounted(async () => {
     ElMessage.warning('本地数据库未连接，当前使用默认菜单；请先启动 PageBuilder 服务')
   } finally {
     loadingDatabase.value = false
-    syncTreeCheckedState()
+    void syncTableSelection()
   }
 })
 
@@ -375,8 +412,8 @@ const openCreateDialog = (mode: 'add-root' | 'add-child', parentCode = '') => {
   formVisible.value = true
 }
 
-// 打开编辑弹窗，先复制一份草稿避免直接改脏源数据。
-const openEditDialog = (node?: MenuItem) => {
+// 打开编辑/查看弹窗，先复制一份草稿避免直接改脏源数据。
+const openEditDialog = (node?: MenuItem, mode: 'edit' | 'view' = 'edit') => {
   const selected = node || selectedMenu.value
 
   if (!selected) {
@@ -389,22 +426,85 @@ const openEditDialog = (node?: MenuItem) => {
     return
   }
 
-  formMode.value = 'edit'
+  formMode.value = mode
   editingId.value = selected.id
   Object.assign(draft, draftItem)
   formVisible.value = true
 }
 
-// 点击节点内容时切换当前页面，复选框只负责同步勾选。
+// 点击菜单行时切换当前选中项，复选框只负责同步勾选。
 const handleNodeClick = (node: MenuItem) => {
   selectMenu(node.id)
   emit('select', node)
 }
 
-// 复选框变动时，立即保存勾选状态到本地数据库，保证刷新后不丢失。
-const handleTreeCheckChange = async () => {
-  const checkedKeys = treeRef.value?.getCheckedKeys?.() ?? []
-  setCheckedMenuIds(checkedKeys.map((item: string | number) => String(item)))
+// 表格行点击只切换选中态；是否打开编辑器由行操作里的「查看 / 编辑配置」决定。
+const handleRowClick = (row: MenuItem) => {
+  handleNodeClick(row)
+}
+
+// 类型列展示用的中文标签。
+const builderTypeLabels: Record<PageBuilderMenuType, string> = {
+  folder: '菜单',
+  page: '页面',
+  list: '列表',
+  form: '表单'
+}
+
+// 类型列展示用的中文标签，避免模板里用 any 直接索引联合类型记录。
+const getBuilderTypeLabel = (row: MenuItem) => {
+  return builderTypeLabels[row.builderType] || ''
+}
+
+// 菜单名称：列表/表单没有独立的系统菜单名称，表格留空。
+const getMenuName = (row: MenuItem) => {
+  return row.builderType === 'list' || row.builderType === 'form' ? '' : (row.comment || '')
+}
+
+// 菜单编码：列表/表单没有独立的系统菜单编码，表格留空。
+const getMenuCode = (row: MenuItem) => {
+  return row.builderType === 'list' || row.builderType === 'form' ? '' : (row.code || '')
+}
+
+// 功能名称：列表/表单取页面配置，其它类型留空。
+const getFunctionName = (row: MenuItem) => {
+  return row.pageConfig?.functionName || ''
+}
+
+// 功能编码：列表/表单取页面配置，其它类型留空。
+const getFunctionCode = (row: MenuItem) => {
+  return row.pageConfig?.functionCode || ''
+}
+
+// 主列表标记：直接跟在功能名称后面展示。
+const isPrimaryListRow = (row: MenuItem) => {
+  return row.builderType === 'list' && row.pageConfig?.isPrimaryList === true
+}
+
+// 当前行高亮，替代树的 highlight-current。
+const getRowClassName = ({ row }: { row: MenuItem }) => {
+  return row.id === selectedId.value ? 'current-menu-row' : ''
+}
+
+// 拖拽列宽后重新布局，避免固定列浮层与表体错位。
+const handleHeaderDragEnd = () => {
+  nextTick(() => {
+    tableRef.value?.doLayout?.()
+  })
+}
+
+// 表格多选框变动时，立即保存勾选状态到本地数据库，保证刷新后不丢失。
+const handleSelectionChange = async (rows: MenuItem[]) => {
+  if (restoringSelection) {
+    return
+  }
+
+  // 搜索过滤时只更新当前可见行，保留被过滤掉的菜单原有的同步勾选。
+  const nextCheckedIds = [
+    ...checkedMenuIds.value.filter(id => !visibleMenuIds.value.has(id)),
+    ...rows.map(row => row.id)
+  ]
+  setCheckedMenuIds(nextCheckedIds)
 
   // 勾选状态必须立即持久化到本地数据库，避免刷新后恢复到上次保存的状态。
   try {
@@ -482,6 +582,85 @@ const handleExportCode = async (node: MenuItem) => {
   }
 }
 
+interface PageBuilderPathRecord {
+  menuId?: string
+  targetPath?: string
+  fileRole?: string
+  copyable?: boolean
+}
+
+// 优先使用浏览器剪贴板 API，并为非安全上下文保留兼容方案。
+const copyTextToClipboard = async (text: string) => {
+  if (navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(text)
+    return
+  }
+
+  const textarea = document.createElement('textarea')
+  textarea.value = text
+  textarea.style.position = 'fixed'
+  textarea.style.opacity = '0'
+  document.body.appendChild(textarea)
+  textarea.select()
+
+  const copied = document.execCommand('copy')
+  textarea.remove()
+
+  if (!copied) {
+    throw new Error('浏览器未允许访问剪贴板')
+  }
+}
+
+// 菜单/页面复制业务目录，列表/表单复制最终生成的 Vue 文件位置。
+const handleCopyCodePath = async (node: MenuItem) => {
+  try {
+    const response = await loadPageBuilderDatabase()
+    const database = response.data?.data || {}
+    const tables = database.tables || {}
+    const menus = Array.isArray(tables.menus) ? tables.menus as PageBuilderPathRecord[] : []
+    const artifacts = Array.isArray(tables.artifacts) ? tables.artifacts as PageBuilderPathRecord[] : []
+    const menuRecord = menus.find(item => String(item.menuId || '') === node.id)
+    const artifact = artifacts.find(item => (
+      String(item.menuId || '') === node.id
+      && item.copyable === true
+      && item.fileRole === 'export'
+    ))
+    const relativeCodePath = node.builderType === 'list' || node.builderType === 'form'
+      ? artifact?.targetPath
+      : menuRecord?.targetPath
+    const repoRoot = String(database.repoRoot || '').trim()
+    const existingTargetPaths = Array.isArray(database.existingTargetPaths)
+      ? database.existingTargetPaths as string[]
+      : []
+    const targetType = node.builderType === 'list' || node.builderType === 'form'
+      ? '文件'
+      : '文件夹'
+
+    if (!relativeCodePath || !repoRoot) {
+      ElMessage.warning('未找到「' + node.comment + '」生成后的完整代码路径')
+      return
+    }
+
+    if (!existingTargetPaths.includes(relativeCodePath)) {
+      ElMessage.warning('「' + node.comment + '」生成后的代码' + targetType + '不存在')
+      return
+    }
+
+    const separator = repoRoot.includes('\\') ? '\\' : '/'
+    const normalizedRoot = repoRoot.replace(/[\\/]+$/, '')
+    const normalizedRelativePath = relativeCodePath
+      .replace(/^[\\/]+/, '')
+      .replace(/[\\/]+/g, separator)
+    const absoluteCodePath = normalizedRoot + separator + normalizedRelativePath
+
+    await copyTextToClipboard(absoluteCodePath)
+    ElMessage.success('完整代码路径已复制：' + absoluteCodePath)
+  } catch (error) {
+    const message = error instanceof Error ? error.message : '代码路径复制失败'
+    ElMessage.error(message)
+  }
+}
+
 // 切换页面的主列表，并立即保存本地数据和可复制代码。
 const handleSetPrimaryList = async (node: MenuItem) => {
   if (node.builderType !== 'list' || node.pageConfig?.isPrimaryList === true) {
@@ -534,11 +713,18 @@ const handleSyncList = async (node: MenuItem) => {
 }
 
 const handleNodeAction = (
-  action: 'view' | 'add-child' | 'set-primary' | 'sync-list' | 'export-code' | 'edit' | 'delete',
+  action: 'view' | 'edit-config' | 'add-child' | 'set-primary' | 'sync-list' | 'export-code' | 'copy-code-path' | 'edit' | 'delete',
   node: MenuItem
 ) => {
   if (action === 'view') {
     handleNodeClick(node)
+    openEditDialog(node, 'view')
+    return
+  }
+
+  if (action === 'edit-config') {
+    handleNodeClick(node)
+    emit('edit-config', node)
     return
   }
 
@@ -560,6 +746,11 @@ const handleNodeAction = (
 
   if (action === 'export-code') {
     handleExportCode(node)
+    return
+  }
+
+  if (action === 'copy-code-path') {
+    handleCopyCodePath(node)
     return
   }
 
@@ -873,113 +1064,138 @@ const printListPageConfigPayloads = async (menus: MenuItem[]) => {
 <template>
   <section class="panel-card" :class="{ 'is-collapsed': collapsedProxy }" v-loading="syncing || loadingDatabase">
     <template v-if="!collapsedProxy">
-      <div class="panel-search">
-        <el-input
-          v-model="keyword"
-          placeholder="搜索菜单名称 / 编码 / 路径"
-          clearable
-        >
-          <template #prefix>
-            <el-icon><Search /></el-icon>
-          </template>
-        </el-input>
-      </div>
-
-      <div class="panel-actions">
-        <el-button size="small" type="primary" :disabled="syncing || loadingDatabase" @click="openCreateDialog('add-root')">
-          <el-icon><Plus /></el-icon>
-          新增菜单
-        </el-button>
-        <el-button size="small" type="success" :disabled="syncing || loadingDatabase" @click="syncTree">
-          <el-icon><Refresh /></el-icon>
-          同步
-        </el-button>
-      </div>
-
-      <div class="tree-shell">
-        <template v-if="treeMenuList.length">
-          <!-- 树支持勾选，勾选结果会作为“待同步菜单”单独保存。 -->
-          <el-tree
-            ref="treeRef"
-            :data="treeMenuList"
-            node-key="id"
-            highlight-current
-            :current-node-key="selectedId"
-            :expand-on-click-node="false"
-            :check-strictly="true"
-            show-checkbox
-            default-expand-all
-            class="tree-view"
-            @check-change="handleTreeCheckChange"
+      <div class="panel-toolbar">
+        <div class="panel-search">
+          <el-input
+            v-model="keyword"
+            size="small"
+            placeholder="搜索名称 / 编码 / 文件名称"
+            clearable
           >
-          <template #default="{ data }">
-            <div class="tree-node" @click.stop="handleNodeClick(data)">
-              <img
-                v-if="data.builderType === 'folder'"
-                :src="folderIcon"
-                alt="菜单"
-                class="tree-node-icon tree-node-icon-image"
-              />
-              <img
-                v-else-if="data.builderType === 'list'"
-                :src="listIcon"
-                alt="列表"
-                class="tree-node-icon tree-node-icon-image"
-              />
-              <img
-                v-else-if="data.builderType === 'form'"
-                :src="formIcon"
-                alt="表单"
-                class="tree-node-icon tree-node-icon-image"
-              />
-              <el-icon v-else class="tree-node-icon">
-                <Document />
-              </el-icon>
-              <div class="tree-node-main">
-                <span class="tree-node-label">{{ data.comment }}</span>
-                <span v-if="data.builderType === 'list' && data.pageConfig?.isPrimaryList === true" class="tree-node-primary">主</span>
-                <span v-if="data.submitStatus === 'submitted'" class="tree-node-status">已同步</span>
-              </div>
+            <template #prefix>
+              <el-icon><Search /></el-icon>
+            </template>
+          </el-input>
+        </div>
 
-              <el-dropdown trigger="click" @command="(command: any) => handleNodeAction(command, data)">
-                <el-button text class="more-btn" @click.stop>
-                    <el-icon><MoreFilled /></el-icon>
+        <div class="panel-actions">
+          <el-button size="small" type="primary" :disabled="syncing || loadingDatabase" @click="openCreateDialog('add-root')">
+            <el-icon><Plus /></el-icon>
+            新增菜单
+          </el-button>
+          <el-button size="small" type="success" :disabled="syncing || loadingDatabase" @click="syncTree">
+            <el-icon><Refresh /></el-icon>
+            同步
+          </el-button>
+        </div>
+      </div>
+
+      <div class="list-shell">
+        <el-table
+          ref="tableRef"
+          :data="treeMenuList"
+          row-key="id"
+          :tree-props="{ children: 'children', checkStrictly: true }"
+          :expand-row-keys="expandedRowKeys"
+          size="small"
+          border
+          stripe
+          :row-class-name="getRowClassName"
+          @row-click="handleRowClick"
+          @selection-change="handleSelectionChange"
+          @header-dragend="handleHeaderDragEnd"
+        >
+          <el-table-column type="selection" width="44" />
+
+          <el-table-column label="菜单名称" width="180" show-overflow-tooltip>
+            <template #default="{ row }">
+              <span class="name-cell">{{ getMenuName(row) }}</span>
+              <span v-if="getMenuName(row) && row.submitStatus === 'submitted'" class="sync-tag">已同步</span>
+            </template>
+          </el-table-column>
+
+          <el-table-column label="菜单编码" width="160" show-overflow-tooltip>
+            <template #default="{ row }">{{ getMenuCode(row) }}</template>
+          </el-table-column>
+
+          <el-table-column label="类型" width="92">
+            <template #default="{ row }">
+              <span class="type-cell">
+                <img v-if="row.builderType === 'folder'" :src="folderIcon" alt="" class="type-icon" />
+                <img v-else-if="row.builderType === 'list'" :src="listIcon" alt="" class="type-icon" />
+                <img v-else-if="row.builderType === 'form'" :src="formIcon" alt="" class="type-icon" />
+                <el-icon v-else><Document /></el-icon>
+                {{ getBuilderTypeLabel(row) }}
+              </span>
+            </template>
+          </el-table-column>
+
+          <el-table-column prop="fileName" label="文件名称" width="130" show-overflow-tooltip />
+
+          <el-table-column label="功能名称" width="140" show-overflow-tooltip>
+            <template #default="{ row }">
+              <span class="function-cell">
+                <span class="function-name">{{ getFunctionName(row) }}</span>
+                <span v-if="isPrimaryListRow(row)" class="primary-tag">主</span>
+              </span>
+            </template>
+          </el-table-column>
+
+          <el-table-column label="功能编码" min-width="140" show-overflow-tooltip>
+            <template #default="{ row }">{{ getFunctionCode(row) }}</template>
+          </el-table-column>
+
+          <el-table-column
+            label="操作"
+            fixed="right"
+            width="200"
+            align="center"
+            class-name="operation-column"
+            label-class-name="operation-column"
+          >
+            <template #default="{ row }">
+              <div class="row-actions">
+                <el-button link class="row-action" @click.stop="handleNodeAction('edit', row)">编辑</el-button>
+                <el-button
+                  v-if="row.builderType === 'list' || row.builderType === 'form'"
+                  link
+                  type="primary"
+                  class="row-action"
+                  @click.stop="handleNodeAction('edit-config', row)"
+                >
+                  页面配置
+                </el-button>
+                <el-dropdown trigger="click" @command="(command: any) => handleNodeAction(command, row)">
+                  <el-button link class="row-action" @click.stop>
+                    更多<el-icon class="row-action-icon"><MoreFilled /></el-icon>
                   </el-button>
                   <template #dropdown>
                     <el-dropdown-menu>
-                      <el-dropdown-item v-if="canAddChild(data)" command="add-child">新增子菜单</el-dropdown-item>
-                      <el-dropdown-item
-                        v-if="data.builderType === 'list'"
-                        command="set-primary"
-                        :disabled="data.pageConfig?.isPrimaryList === true"
-                      >
-                        设为主列表
-                      </el-dropdown-item>
-                      <el-dropdown-item v-if="data.builderType === 'list'" command="sync-list">
-                        同步列表
-                      </el-dropdown-item>
-                      <el-dropdown-item command="export-code">导出代码</el-dropdown-item>
-                      <el-dropdown-item command="edit">编辑</el-dropdown-item>
                       <el-dropdown-item command="view">查看</el-dropdown-item>
+                      <el-dropdown-item v-if="canAddChild(row)" command="add-child" divided>新增子菜单</el-dropdown-item>
+                      <el-dropdown-item v-if="row.builderType === 'list'" command="set-primary" :disabled="row.pageConfig?.isPrimaryList === true">设为主列表</el-dropdown-item>
+                      <el-dropdown-item v-if="row.builderType === 'list'" command="sync-list">同步列表</el-dropdown-item>
+                      <el-dropdown-item command="export-code" divided>导出代码</el-dropdown-item>
+                      <el-dropdown-item command="copy-code-path">复制代码路径</el-dropdown-item>
                       <el-dropdown-item command="delete" divided>删除</el-dropdown-item>
                     </el-dropdown-menu>
                   </template>
                 </el-dropdown>
               </div>
             </template>
-          </el-tree>
-        </template>
+          </el-table-column>
+        </el-table>
 
-        <el-empty v-else description="没有匹配的菜单" />
+        <el-empty v-if="!treeMenuList.length" description="没有匹配的菜单" />
       </div>
     </template>
 
     <el-dialog
       v-model="formVisible"
-      :title="formMode === 'edit' ? '编辑菜单' : formMode === 'add-child' ? '新增子菜单' : '新增菜单'"
+      :title="formMode === 'view' ? '查看菜单' : formMode === 'edit' ? '编辑菜单' : formMode === 'add-child' ? '新增子菜单' : '新增菜单'"
       width="780px"
     >
-      <el-form ref="formRef" :model="draft" :rules="formRules" label-position="right" label-width="88px" size="small" class="menu-form">
+      <el-form ref="formRef" :model="draft" :rules="formRules" :disabled="isViewMode" label-position="right" label-width="88px" size="small" class="menu-form">
         <div class="form-flow">
           <el-form-item label="类型">
             <el-select v-model="draft.builderType" class="w-full">
@@ -1005,7 +1221,7 @@ const printListPageConfigPayloads = async (menus: MenuItem[]) => {
             <el-input-number v-model="draft.sortIndex" :min="0" :max="9999" class="w-full" />
           </el-form-item>
           <el-form-item v-if="!showPageConfig" label="菜单编码" prop="code" required>
-            <el-input v-model="draft.code" :disabled="isCodeLocked" />
+            <el-input v-model="draft.code" :disabled="isViewMode || isCodeLocked" />
           </el-form-item>
           <el-form-item v-if="!showPageConfig" label="父级菜单">
             <el-tree-select
@@ -1018,6 +1234,7 @@ const printListPageConfigPayloads = async (menus: MenuItem[]) => {
               filterable
               default-expand-all
               class="w-full"
+              :disabled="isViewMode"
               placeholder="选择本地父级菜单或清空后手动输入系统菜单编码"
             />
           </el-form-item>
@@ -1025,7 +1242,7 @@ const printListPageConfigPayloads = async (menus: MenuItem[]) => {
           <el-form-item v-if="!showPageConfig" label="父级编码">
             <el-input
               v-model="draft.parentCode"
-              :disabled="Boolean(draftParent)"
+              :disabled="isViewMode || Boolean(draftParent)"
               placeholder="可输入系统现有菜单编码"
             />
           </el-form-item>
@@ -1043,7 +1260,7 @@ const printListPageConfigPayloads = async (menus: MenuItem[]) => {
               filterable
               default-expand-all
               class="w-full"
-              :disabled="formMode === 'add-child'"
+              :disabled="isViewMode || formMode === 'add-child'"
               placeholder="请选择页面"
             />
           </el-form-item>
@@ -1059,8 +1276,8 @@ const printListPageConfigPayloads = async (menus: MenuItem[]) => {
 
           <el-form-item v-if="draft.builderType === 'list'" label="是否主列表" required>
             <el-radio-group v-model="draftPageConfig.isPrimaryList">
-              <el-radio :value="true" :disabled="primaryListExistsForDraft">是</el-radio>
-              <el-radio :value="false">否</el-radio>
+              <el-radio :value="true" :disabled="isViewMode || primaryListExistsForDraft">是</el-radio>
+              <el-radio :value="false" :disabled="isViewMode">否</el-radio>
             </el-radio-group>
           </el-form-item>
 
@@ -1089,8 +1306,13 @@ const printListPageConfigPayloads = async (menus: MenuItem[]) => {
       </el-form>
 
       <template #footer>
-        <el-button :disabled="syncing" @click="formVisible = false">取消</el-button>
-        <el-button type="primary" :loading="syncing" @click="submitDraft">保存</el-button>
+        <template v-if="isViewMode">
+          <el-button @click="formVisible = false">关闭</el-button>
+        </template>
+        <template v-else>
+          <el-button :disabled="syncing" @click="formVisible = false">取消</el-button>
+          <el-button type="primary" :loading="syncing" @click="submitDraft">保存</el-button>
+        </template>
       </template>
     </el-dialog>
   </section>
@@ -1110,100 +1332,126 @@ const printListPageConfigPayloads = async (menus: MenuItem[]) => {
   padding: 16px 10px;
 }
 
+/* 顶部工具条：搜索框与按钮保持常规尺寸，不被全宽基座拉伸。 */
+.panel-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
 .panel-search {
-  margin-bottom: 10px;
+  width: 240px;
+  max-width: 100%;
+  flex: 0 1 240px;
 }
 
 .panel-search :deep(.el-input__wrapper) {
-  min-height: 38px;
-  border-radius: 10px;
+  min-height: 32px;
+  border-radius: 6px;
 }
 
 .panel-actions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  display: flex;
+  align-items: center;
   gap: 8px;
-  margin-bottom: 10px;
 }
 
 .panel-actions :deep(.el-button) {
-  justify-content: flex-start;
-  min-height: 34px;
-  padding: 0 10px;
-  font-size: 12px;
+  min-height: 32px;
+  padding: 0 12px;
+  font-size: 13px;
 }
 
-.tree-shell {
+.list-shell {
   flex: 1;
   min-height: 0;
+  min-width: 0;
   overflow: auto;
 }
 
-.tree-view {
-  background: transparent;
-}
-
-.tree-view :deep(.el-tree-node__content) {
-  height: auto;
+.list-shell :deep(.el-table__cell) {
   padding: 6px 0;
 }
 
-.tree-node {
-  width: 100%;
-  display: flex;
+.list-shell :deep(.el-table__row.current-menu-row > td.el-table__cell) {
+  background: #eef5ff;
+}
+
+/* 固定操作列是独立浮层，默认没有左边框，补一条分割线。 */
+.list-shell :deep(.el-table__cell.operation-column) {
+  border-left: 1px solid #ebeef5;
+}
+
+.type-cell {
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
-  min-width: 0;
+  gap: 6px;
+  color: #172033;
 }
 
-.tree-node-main {
-  min-width: 0;
-  flex: 1;
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  justify-content: space-between;
-}
-
-.tree-node-icon {
-  color: #1677ff;
-  flex-shrink: 0;
-}
-
-.tree-node-icon-image {
+.type-icon {
   width: 16px;
   height: 16px;
   display: block;
   object-fit: contain;
+  flex-shrink: 0;
 }
 
-.tree-node-label {
-  min-width: 0;
+.name-cell {
   color: #172033;
-  font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
+}
+
+.sync-tag {
+  margin-left: 6px;
+  color: #2f9e68;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.function-cell {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+
+.function-name {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.tree-node-status {
+.primary-tag {
+  flex-shrink: 0;
   color: #2f9e68;
   font-size: 11px;
-  line-height: 1.2;
-  font-weight: 500;
-}
-
-.tree-node-primary {
-  color: #1677ff;
-  font-size: 11px;
-  line-height: 1.2;
   font-weight: 600;
 }
 
-.more-btn {
-  color: #98a2b3;
-  flex-shrink: 0;
+.row-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 0 12px;
+  white-space: nowrap;
+}
+
+.row-action {
+  padding: 0 6px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.row-action-icon {
+  margin-left: 2px;
+  font-size: 12px;
 }
 
 .menu-form {

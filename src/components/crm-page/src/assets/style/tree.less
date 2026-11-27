@@ -1,0 +1,105 @@
+.page-tree-container {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: @p-tree-padding;
+  margin: @p-tree-margin;
+  // 搜索框
+  .fix-container {
+    height: auto;
+    z-index: 99;
+    background-color: #fff;
+
+    .title-container {
+      display: flex;
+      width: 100%;
+      align-items: center;
+      justify-content: space-between;
+      padding: @p-tree-title-padding;
+
+      .title {
+        font-size: @p-font-size;
+        font-weight: 600;
+      }
+
+      .title.title-fold {
+        font-size: @p-font-size-mini;
+      }
+
+      .el-button {
+        padding: unset;
+      }
+    }
+
+    .search-container {
+      display: flex;
+      align-items: center;
+      padding: @p-tree-search-padding;
+
+      .el-input__suffix {
+        display: flex;
+        align-items: center;
+        .el-input__icon {
+          display: none !important;
+          background: #f00;
+        }
+      }
+    }
+  }
+
+  .tree-style {
+    height: calc(100vh - 190px);
+  }
+  .table-container {
+    padding: 0 10px;
+  }
+
+  .tree-container {
+    height: 100%;
+  }
+  .tree-scrollbar {
+    overflow-x: hidden;
+  }
+  .el-scrollbar__view {
+    height: auto !important;
+  }
+
+  // 树
+  .tree-scrollr-container {
+    min-height: 300px;
+    padding: 0px !important;
+    overflow: hidden;
+
+    .grid-content {
+      .filter-tree {
+        padding-top: 10px;
+      }
+    }
+    .el-tree-node__label {
+      overflow: hidden;
+      .tree_label_text {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        font-size: 12px;
+        width: 100%;
+      }
+    }
+  }
+
+  .tree-next-page {
+    text-align: center;
+    .el-button {
+      border: 0px solid #dcdfe6 !important;
+    }
+  }
+
+  &.page-tree-container-mini {
+    .title-container {
+      padding: @p-tree-title-padding-mini;
+    }
+
+    .search-container {
+      padding: @p-tree-search-padding-mini;
+    }
+  }
+}

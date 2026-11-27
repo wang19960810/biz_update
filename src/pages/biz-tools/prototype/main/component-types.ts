@@ -28,6 +28,7 @@ export interface TableColumnConfig {
 export interface TableComponentConfig {
   selectionMode: 'none' | 'single' | 'multiple' // 列表行选择模式。
   columns: TableColumnConfig[] // 列表的业务列配置。
+  width?: number // 列表整体宽度（px），不填则按画布可用宽度自适应。
 }
 
 /**

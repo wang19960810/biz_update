@@ -1,0 +1,213 @@
+// switch 组件
+
+// 消息提示
+.el-message {
+  .el-message__content {
+    line-height: 20px;
+    word-wrap: break-word;
+    word-break: break-all;
+  }
+}
+
+.el-select {
+  .el-tag {
+    height: 24px;
+  }
+
+  .el-input {
+    .el-input__validateIcon {
+      display: none;
+    }
+  }
+}
+
+.el-select-dropdown {
+  &__list {
+    padding: 4px 0px;
+    box-shadow: @box-shadow-base;
+  }
+  &__item {
+    font-size: @font-size-base;
+    padding: 0 12px;
+    color: @text-color;
+    height: 32px;
+    line-height: 32px;
+  }
+  &__item.hover,
+  &__item:hover {
+    background-color: @item-hover-bg;
+  }
+
+  &__item.selected {
+    color: @link-color;
+    font-weight: 600;
+  }
+}
+
+.el-radio-group {
+  font-size: @font-size-base;
+}
+
+// 树
+.el-tree {
+  &.form-select-tree {
+    margin: 0px;
+    height: 200px;
+    overflow-y: scroll;
+    scrollbar-width: none; /* firefox */
+    -ms-overflow-style: none; /* IE 10+ */
+  }
+  &.form-select-tree::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.el-table {
+  .el-table__cell {
+    padding: @p-table-cell-padding;
+  }
+
+  th.el-table__cell {
+    background-color: @p-table-header-bg !important;
+    color: @text-color;
+  }
+
+  &.el-table--mini .el-table__cell {
+    padding: @p-table-cell-padding-mini;
+  }
+}
+
+.el-divider__text,
+.el-image__error,
+.el-link,
+.el-timeline,
+.el-transfer__button i,
+.el-transfer__button span {
+  font-size: @p-font-size;
+}
+
+.el-link,
+.el-link.el-link--default {
+  color: @link-color;
+}
+
+.page-responsive-mini {
+  .el-switch {
+    font-size: @p-font-size-mini;
+    .el-switch__label * {
+      font-size: @p-font-size-mini;
+    }
+
+    .el-switch__label {
+      height: 28px;
+    }
+    height: 28px;
+    line-height: 28px;
+  }
+
+  .el-button {
+    font-size: @p-font-size-mini;
+    padding: @p-form-button-padding-mini;
+  }
+
+  .el-input-group__append,
+  .el-input-group__prepend {
+    height: 28px;
+    span.apend {
+      line-height: 28px;
+    }
+  }
+
+  .el-radio {
+    font-size: @p-font-size-mini;
+    .el-radio__label {
+      font-size: @p-font-size-mini;
+    }
+  }
+
+  .el-radio-group {
+    font-size: @font-size-mini;
+    .el-radio {
+      font-size: @p-font-size-mini;
+      margin-right: 12px;
+    }
+  }
+  .el-checkbox {
+    font-size: @p-font-size-mini;
+    .el-checkbox__label {
+      font-size: @p-font-size-mini;
+    }
+  }
+
+  .el-select {
+    min-height: 28px;
+    .el-tag {
+      height: 20px;
+    }
+    .el-input .el-input__inner {
+      min-height: 28px;
+    }
+  }
+
+  .el-tabs {
+    .el-tabs__header {
+      margin: 0 0 8px;
+    }
+    .el-tabs__nav {
+      .el-tabs__item {
+        padding: 0 14px;
+        font-size: @p-font-size-mini;
+        height: 32px;
+        line-height: 32px;
+      }
+    }
+  }
+
+  .el-popover {
+    padding: 8px;
+    font-size: @font-size-mini;
+    color: @text-color;
+  }
+
+  .el-tree {
+    &.form-select-tree {
+      margin: 0px;
+    }
+  }
+
+  .el-select-dropdown {
+    &__item {
+      font-size: @font-size-mini;
+      padding: 0 8px;
+      color: @text-color;
+      height: 28px;
+      line-height: 28px;
+    }
+  }
+
+  .el-picker-panel {
+    .el-date-picker__editor-wrap {
+      .el-input--small .el-input__inner {
+        height: 28px;
+        line-height: 28px;
+      }
+    }
+
+    .el-date-picker__header-label {
+      font-size: @p-font-size;
+    }
+  }
+
+  .el-divider__text,
+  .el-image__error,
+  .el-link,
+  .el-timeline,
+  .el-transfer__button i,
+  .el-transfer__button span {
+    font-size: @p-font-size-mini;
+  }
+
+  .vxe-select--panel {
+    z-index: 3000 !important;
+  }
+}

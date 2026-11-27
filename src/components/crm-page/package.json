@@ -1,0 +1,42 @@
+{
+  "name": "crm-page",
+  "version": "1.4.16",
+  "description": "页面工具",
+  "main": "src/index.ts",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "dependencies": {
+    "@form-create/element-ui": "~1.0.20",
+    "ant-design-vue": "~1.7.2",
+    "axios": "~0.21.4",
+    "classnames": "~2.5.1",
+    "core-js": "~3.8.3",
+    "crm-base": "^1.4.11",
+    "crm-ui": "^1.4.9",
+    "crypto-js": "~4.0.0",
+    "element-ui": "~2.15.3",
+    "lodash": "~4.17.20",
+    "reconnecting-websocket": "~4.4.0",
+    "sortablejs": "~1.12.0",
+    "vue": "2.6.14",
+    "vue-class-component": "~7.2.6",
+    "vue-draggable-resizable": "~2.3.0",
+    "vue-json-viewer": "~2.2.18",
+    "vue-property-decorator": "~8.5.1",
+    "vue-router": "~3.6.5",
+    "vuex": "~3.6.2",
+    "vuex-class": "~0.3.2",
+    "vxe-table": "3.3.3",
+    "vxe-table-plugin-element": "~1.10.0",
+    "xe-clipboard": "^1.10.2",
+    "xe-utils": "3.2.0"
+  },
+  "files": [
+    "src",
+    "tsconfig.json"
+  ],
+  "author": "",
+  "license": "ISC",
+  "gitHead": "7ac84575cef5e2da36eb9dff64a6a8049703a7cc"
+}
