@@ -206,11 +206,12 @@ export const usePageConfigStore = defineStore('config', {
 
 
         /**
-         * 获取页面配置
-         * @param pageConfigBase
-         * @param update
+         * 获取页面配置字段明细。
+         * @param pageConfigBase 查询用的源配置（测试环境按它的 functionCode + parentCode 查明细）
+         * @param update 是否直接把明细同步到正式环境
+         * @param writeTarget 写入正式环境时使用的目标配置；迁移场景与查询源不同，默认与源一致
          */
-        async getPageConfigOption(pageConfigBase: PageConfig, update?: boolean) {
+        async getPageConfigOption(pageConfigBase: PageConfig, update?: boolean, writeTarget: PageConfig = pageConfigBase) {
             const dictCodeStore = useDictCodeStore()
             const sendRequest = async (env: 'test' | 'prod') => {
                 const {Jwt, url} = useServeStore().getServeDetails(env);
@@ -236,15 +237,15 @@ export const usePageConfigStore = defineStore('config', {
                 })
             }
             if (update) {
-                return await this.startUpdatePageConfigOption(res.data.result, pageConfigBase)
+                return await this.startUpdatePageConfigOption(res.data.result, writeTarget)
             }
         },
 
 
         /**
-         * 开始同步 页面配置详情 到正式环境
-         * @param pageConfigDetail
-         * @param pageConfigBase
+         * 开始同步页面配置详情到正式环境。
+         * @param pageConfigDetail 从测试环境查出的字段明细
+         * @param pageConfigBase 写入目标配置；迁移场景为“目标菜单下的配置”，其 parentCode 会被写入每条明细
          */
         async startUpdatePageConfigOption(pageConfigDetail: PageConfigDetail[], pageConfigBase: PageConfig) {
             if (!pageConfigDetail.length) {
@@ -252,10 +253,17 @@ export const usePageConfigStore = defineStore('config', {
             }
             const {Jwt, url} = useServeStore().getServeDetails('prod');
             const headers = {Jwt}
+            // 明细是从源菜单的测试环境查出来的；迁移到目标菜单时，要把明细的 parentCode
+            // 改写成目标菜单编码。原有“当前菜单同步”源和目标相同，此改写对旧流程无影响。
+            const detailPayload = pageConfigDetail.map(item => ({
+                ...item,
+                parentCode: pageConfigBase.parentCode
+            }))
+
             const params = {
                 functionCode: pageConfigBase.functionCode,
                 parentCode: pageConfigBase.parentCode,
-                mdmColumnConfigVos: pageConfigDetail
+                mdmColumnConfigVos: detailPayload
             }
             console.log(`页面配置详情  ====>  同步到正式环境 ====> ${pageConfigBase.parentName} ====> ${pageConfigBase.functionName}(${pageConfigBase.functionCode})  ====> 开始`)
             const errorMessage = `页面配置详情 ====> 同步到正式环境 ====> ${pageConfigBase.parentName} ====> ${pageConfigBase.functionName}(${pageConfigBase.functionCode})  ====> 失败`

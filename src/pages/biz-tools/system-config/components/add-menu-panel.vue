@@ -245,9 +245,19 @@ onBeforeUnmount(() => {
 
 <style scoped lang="less">
 .menu-sync-panel {
+  /* 占满父容器剩余高度，表格滚动限制在各 tab 面板内部 */
+  height: 100%;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 14px;
+  overflow: hidden;
+}
+
+.menu-sync-panel > .panel-header,
+.menu-sync-panel > .panel-tabs,
+.menu-sync-panel > .panel-description {
+  flex-shrink: 0;
 }
 
 .panel-header {
@@ -339,8 +349,27 @@ onBeforeUnmount(() => {
 }
 
 .tab-content {
+  /* 剩余空间全部交给当前 tab，避免内容撑高页面 */
   position: relative;
-  min-height: 240px;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.tab-pane-host {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.tab-pane-host > div {
+  /* 每个 tab 内容铺满宿主，供内部面板使用 height: 100% */
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .tab-pane-host.is-hidden {

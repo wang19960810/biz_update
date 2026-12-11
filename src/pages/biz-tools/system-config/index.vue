@@ -154,9 +154,14 @@ const switchView = (menu: SystemConfigMenuItem) => {
 
 <style scoped lang="less">
 .system-config-page {
-  min-height: 100%;
+  /* 固定为视口高度，避免业务表格变长时触发浏览器页面滚动 */
+  height: 100vh;
+  min-height: 0;
   box-sizing: border-box;
   padding: 20px 24px 24px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   background: #f5f7fa;
   color: #172033;
 }
@@ -231,7 +236,10 @@ const switchView = (menu: SystemConfigMenuItem) => {
 }
 
 .page-content {
+  /* 占据工具栏之外的剩余高度：页面数据面板内部表格自滚动，不产生整页滚动 */
+  flex: 1;
   min-height: 0;
+  overflow: auto;
 }
 
 @media (max-width: 1280px) {

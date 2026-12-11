@@ -34,6 +34,12 @@ const pageConfigTableReady = ref(false)
 const showMenuTableSkeleton = computed(() => menuDataLoading.value || !menuTableReady.value)
 const showPageConfigTableSkeleton = computed(() => pageConfigLoading.value || !pageConfigTableReady.value)
 
+// 迁移配置弹窗状态：把右侧已勾选的页面配置迁移到其他菜单
+const migrateDialogVisible = ref(false)
+const migrateMenuKeyword = ref('')
+const selectedMigrateMenus = ref<MenuItem[]>([])
+const migrating = ref(false)
+
 // 延迟渲染定时器与请求版本号
 let menuTableTimer: number | null = null
 let pageConfigTableTimer: number | null = null
@@ -80,6 +86,33 @@ const filterMenuTree = (menus: MenuItem[], keyword: string): MenuItem[] => {
 const prodMenuList = computed(() => filterMenuTree(menuStore.menuListPro, prodSearchMenuName.value))
 const pageConfigList = computed(() => pageConfigStore.pageOptionTest)
 const selectedPageConfigCodes = computed(() => selectedPageConfigs.value.map(item => item.functionCode))
+
+/**
+ * 弹窗里的目标菜单候选：把正式环境菜单树扁平化，方便多选和关键字过滤。
+ */
+const flattenMenus = (menus: MenuItem[]): MenuItem[] => {
+  return menus.flatMap(menu => [menu, ...flattenMenus(menu.children || [])])
+}
+
+/** 弹窗表格一次最多渲染的菜单数，避免上千行 DOM 导致打开卡顿 */
+const MIGRATE_MENU_LIMIT = 200
+
+/** 扁平结果只依赖菜单树，关键字变化时不再重复递归整棵树 */
+const flatProdMenus = computed(() => flattenMenus(menuStore.menuListPro))
+
+/** 按关键字过滤后的全部候选（用于展示总数） */
+const migrateMenuFiltered = computed(() => {
+  const keyword = normalizeKeyword(migrateMenuKeyword.value)
+  return keyword
+    ? flatProdMenus.value.filter(menu => menuMatchesKeyword(menu, keyword))
+    : flatProdMenus.value
+})
+
+/** 表格实际渲染的数据：只取前 N 条，其余通过搜索定位 */
+const migrateMenuList = computed(() => migrateMenuFiltered.value.slice(0, MIGRATE_MENU_LIMIT))
+
+/** 过滤后的候选总数，配合表格行数提示用户还有未展示的菜单 */
+const migrateMenuTotal = computed(() => migrateMenuFiltered.value.length)
 
 // 页面配置面板先读取正式环境菜单树，再从当前菜单编码查询测试环境页面配置并同步到正式环境
 const ensureMenuData = async () => {
@@ -203,6 +236,95 @@ const syncSelectedPageConfigs = async () => {
     }
   } finally {
     transferMenuGlobalStore.loading = false
+  }
+}
+
+/**
+ * 把一组源页面配置写入指定目标菜单（正式环境）。
+ *
+ * 处理规则：
+ * 1. 查询目标菜单在正式环境已有的配置，按 functionCode 判断是新增还是更新；
+ * 2. 目标已存在同编码配置时带上目标 id 走 PATCH，否则删除 id 走 POST；
+ * 3. 基础配置写入目标菜单后，再从“源菜单测试环境”查字段明细，
+ *    通过第三个参数把明细写入目标菜单，避免查不到源明细或写错父级。
+ *
+ * @param targetMenu 迁移目标菜单
+ * @param sourceConfigs 右侧已勾选的源页面配置（来自测试环境）
+ */
+const syncConfigsToTargetMenu = async (targetMenu: MenuItem, sourceConfigs: PageConfig[]) => {
+  const prodResult = await pageConfigStore.getMenuPageOptionByEnv(targetMenu, 'prod')
+  const prodRecords: PageConfig[] = prodResult?.data?.result?.records || []
+
+  // 逐个配置串行处理，保证目标菜单的配置和字段明细一一对应
+  for (const sourceConfig of sourceConfigs) {
+    // 写入正式环境的配置使用目标菜单编码和名称
+    const writeTarget: PageConfig = {
+      ...sourceConfig,
+      parentCode: targetMenu.code,
+      parentName: targetMenu.comment
+    }
+
+    const matched = prodRecords.find((item: PageConfig) => item.functionCode === sourceConfig.functionCode)
+    if (matched?.id) {
+      writeTarget.id = matched.id
+    } else {
+      delete writeTarget.id
+    }
+
+    await pageConfigStore.startUpdatePageConfig(writeTarget)
+    // 明细查询仍用源配置；第三个参数指定写入目标，内部会把明细 parentCode 改为目标菜单编码
+    await pageConfigStore.getPageConfigOption(sourceConfig, true, writeTarget)
+  }
+}
+
+/** 打开迁移弹窗：先确保右侧已有勾选配置，避免迁移空列表 */
+const openMigrateDialog = () => {
+  if (!selectedPageConfigs.value.length) {
+    ElMessage.info('请先在右侧勾选需要迁移的页面配置')
+    return
+  }
+
+  selectedMigrateMenus.value = []
+  migrateMenuKeyword.value = ''
+  migrateDialogVisible.value = true
+}
+
+/** 目标菜单多选变化：保存一份快照，避免表格内部对象被复用时影响结果 */
+const handleMigrateMenuSelectionChange = (value: MenuItem[]) => {
+  selectedMigrateMenus.value = JSON.parse(JSON.stringify(value))
+}
+
+/**
+ * 执行迁移：按弹窗勾选顺序逐个菜单串行执行，不并发。
+ * 目标菜单已存在同编码配置时同步覆盖，否则新增。
+ */
+const migrateSelectedConfigs = async () => {
+  if (!selectedMigrateMenus.value.length) {
+    ElMessage.info('请选择至少一个目标菜单')
+    return
+  }
+
+  const sourceConfigs = JSON.parse(JSON.stringify(selectedPageConfigs.value)) as PageConfig[]
+  migrating.value = true
+
+  try {
+    for (const targetMenu of selectedMigrateMenus.value) {
+      await syncConfigsToTargetMenu(targetMenu, sourceConfigs)
+    }
+
+    ElMessage.success(`已迁移 ${sourceConfigs.length} 个页面配置到 ${selectedMigrateMenus.value.length} 个菜单`)
+    migrateDialogVisible.value = false
+
+    // 当前菜单若也是目标之一，重新加载右侧列表以刷新正式环境状态
+    const currentMenu = menuStore.selectedMenuTest[0]
+    if (currentMenu && selectedMigrateMenus.value.some(menu => menu.code === currentMenu.code)) {
+      await loadPageConfigsByMenu(currentMenu)
+    }
+  } catch (error) {
+    console.error('迁移页面配置失败:', error)
+    ElMessage.error('迁移失败，请检查后重试')
+  } finally {
+    migrating.value = false
   }
 }
 
@@ -345,9 +467,26 @@ onBeforeUnmount(() => {
               <p class="summary-label">当前菜单</p>
               <strong>{{ currentMenuName || '未选择菜单' }}</strong>
             </div>
-            <el-button type="primary" :disabled="!selectedPageConfigs.length" @click="syncSelectedPageConfigs">
-              同步选中页面配置
-            </el-button>
+            <div class="summary-actions">
+              <!-- 迁移配置：把右侧已选配置逐个迁移到弹窗中多选的目标菜单 -->
+              <el-button
+                class="migrate-config-button"
+                link
+                type="danger"
+                :disabled="!selectedPageConfigs.length"
+                @click="openMigrateDialog"
+              >
+                迁移配置
+              </el-button>
+              <el-button
+                class="sync-config-button"
+                type="primary"
+                :disabled="!selectedPageConfigs.length"
+                @click="syncSelectedPageConfigs"
+              >
+                同步选中页面配置
+              </el-button>
+            </div>
           </div>
 
           <!-- 页面配置同步：先更新正式环境基础配置，再同步内部字段明细 -->
@@ -386,6 +525,65 @@ onBeforeUnmount(() => {
         </div>
       </div>
     </div>
+
+    <!-- 迁移配置弹窗：多选目标菜单，逐个把当前勾选的页面配置迁移过去 -->
+    <el-dialog
+      v-model="migrateDialogVisible"
+      title="迁移页面配置"
+      width="720px"
+      top="8vh"
+      :close-on-click-modal="false"
+      :close-on-press-escape="!migrating"
+      destroy-on-close
+      class="migrate-config-dialog"
+    >
+      <p class="migrate-intro">
+        将右侧已选的 <strong>{{ selectedPageConfigs.length }}</strong> 个页面配置，按顺序迁移到下方勾选的菜单。
+        目标菜单已存在同功能编码配置时执行同步，否则新增。
+      </p>
+
+      <el-input
+        v-model="migrateMenuKeyword"
+        class="migrate-search"
+        placeholder="请输入菜单名称或编码"
+        clearable
+      />
+
+      <el-table
+        :data="migrateMenuList"
+        row-key="code"
+        height="360px"
+        :empty-text="migrateMenuKeyword ? '暂无匹配菜单' : '暂无菜单'"
+        @selection-change="handleMigrateMenuSelectionChange"
+      >
+        <el-table-column type="selection" width="55" />
+        <el-table-column prop="comment" label="菜单名称" min-width="180" />
+        <el-table-column prop="code" label="菜单编码" min-width="220" />
+        <el-table-column label="启禁用" width="100">
+          <template #default="scope">
+            {{ scope.row.tstatus === 1 ? '启用' : '禁用' }}
+          </template>
+        </el-table-column>
+      </el-table>
+
+      <p class="migrate-hint">
+        共 {{ migrateMenuTotal }} 个候选菜单，当前显示 {{ migrateMenuList.length }} 个；
+        已选 {{ selectedMigrateMenus.length }} 个目标菜单，将逐个执行迁移。
+        <span v-if="migrateMenuTotal > migrateMenuList.length">未列出的菜单请通过上方搜索定位。</span>
+      </p>
+
+      <template #footer>
+        <el-button :disabled="migrating" @click="migrateDialogVisible = false">取消</el-button>
+        <el-button
+          type="primary"
+          :loading="migrating"
+          :disabled="!selectedMigrateMenus.length || !selectedPageConfigs.length"
+          @click="migrateSelectedConfigs"
+        >
+          开始迁移
+        </el-button>
+      </template>
+    </el-dialog>
   </section>
 
   <section v-else class="coming-soon-card">
@@ -555,13 +753,28 @@ onBeforeUnmount(() => {
   font-size: 15px;
 }
 
-.workspace-body .selection-summary :deep(.el-button) {
+.summary-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* 原同步按钮保持原来的橙色渐变，新增的迁移按钮用红色文字链接样式 */
+.workspace-body .selection-summary :deep(.sync-config-button) {
   min-height: 40px;
   padding: 0 16px;
   border: none;
   border-radius: 12px;
   background: linear-gradient(135deg, #f59e0b, #ea580c);
   box-shadow: 0 10px 20px rgba(234, 88, 12, 0.18);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.summary-actions :deep(.migrate-config-button) {
+  min-height: 40px;
+  padding: 0 8px;
   font-size: 13px;
   font-weight: 700;
   white-space: nowrap;
@@ -672,6 +885,28 @@ onBeforeUnmount(() => {
   font-size: 12px;
   line-height: 1.5;
   color: #8a94a6;
+}
+
+/* 迁移弹窗：说明、搜索框和结果提示 */
+.migrate-intro {
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: #fff7ed;
+  color: #9a3412;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.migrate-search {
+  margin-bottom: 12px;
+}
+
+.migrate-hint {
+  margin: 12px 0 0;
+  color: #8a94a6;
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .coming-soon-card {
