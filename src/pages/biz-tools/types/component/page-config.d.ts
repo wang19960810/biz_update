@@ -4,6 +4,7 @@
 export interface PageConfig {
     apiUrl: string | null // 请求路径
     apiUrlRequestMapping: string // 请求方式
+    code?: string // 页面配置编码，格式为 菜单编码/功能编码
     configSource: string // 数据来源
     configSourceName: string // 数据来源名称
     functionCode: string // 功能编码

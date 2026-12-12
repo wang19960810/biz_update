@@ -94,7 +94,7 @@ export const useMenuStore: StoreDefinition<'menu', MenuStoreState> = defineStore
          */
         async fetchMenu(env: 'test' | 'prod'): Promise<MenuItem[]> {
             const {url, Jwt} = useServeStore().getServeDetails(env);
-            const response = await instance.get(`${url}/crm-mdm/v1/competences/competences/findByViewItemAndCurrentUser?viewItem=true&codeOrComment=`, {
+            const response = await instance.get(`${url}/crm-mdm/v1/competences/competences/findByViewItemAndCurrentUser?viewItem=true&codeOrComment=&code=`, {
                 headers: {Jwt},
             });
 

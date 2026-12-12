@@ -205,6 +205,7 @@ const addMenuSubmit = async () => {
 
     <div class="panel-table">
       <el-table
+        height="100%"
         :data="filteredAddedMenuList"
         :tree-props="{ checkStrictly: true }"
         row-key="id"
@@ -222,14 +223,19 @@ const addMenuSubmit = async () => {
 
 <style scoped lang="less">
 .panel-card {
-  min-height: 520px;
+  height: 100%;
+  min-height: 0;
   padding: 20px 22px 22px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   border: 1px solid #dbe2ea;
   border-radius: 10px;
   background: #fff;
 }
 
 .panel-header {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -263,6 +269,7 @@ const addMenuSubmit = async () => {
 }
 
 .panel-toolbar {
+  flex: 0 0 auto;
   margin-bottom: 16px;
   display: flex;
   align-items: center;
@@ -291,6 +298,12 @@ const addMenuSubmit = async () => {
   border-radius: 8px;
   font-size: 13px;
   font-weight: 700;
+}
+
+.panel-table {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .panel-table :deep(.el-table) {
@@ -336,7 +349,6 @@ const addMenuSubmit = async () => {
 
 @media (max-width: 768px) {
   .panel-card {
-    min-height: auto;
     padding: 16px;
   }
 

@@ -33,12 +33,12 @@ const router = useRouter()
 const tabList: MenuSyncTabItem[] = [
   {
     key: 'add-menu',
-    label: '新增菜单',
+    label: '同步可新增菜单',
     description: '处理测试环境中新增的菜单，并同步到正式环境。'
   },
   {
     key: 'page-data',
-    label: '更新页面数据',
+    label: '通过菜单更新页面数据',
     description: '通过菜单同步页面配置、数据视图、数据字典与按钮数据。'
   }
 ]
@@ -179,15 +179,15 @@ onBeforeUnmount(() => {
 
 <template>
   <section class="menu-sync-panel"  v-loading="loading">
-    <div class="panel-header">
-      <div>
-        <p class="panel-kicker">Menu Sync</p>
-        <h2>菜单关联同步</h2>
-      </div>
-      <p class="panel-tip">
-        以菜单为入口处理两类操作：一类是新增菜单同步，另一类是关联页面数据的一键更新。
-      </p>
-    </div>
+<!--    <div class="panel-header">-->
+<!--      <div>-->
+<!--        <p class="panel-kicker">Menu Sync</p>-->
+<!--        <h2>菜单关联同步</h2>-->
+<!--      </div>-->
+<!--      <p class="panel-tip">-->
+<!--        以菜单为入口处理两类操作：一类是新增菜单同步，另一类是关联页面数据的一键更新。-->
+<!--      </p>-->
+<!--    </div>-->
 
     <div class="panel-tabs">
       <button

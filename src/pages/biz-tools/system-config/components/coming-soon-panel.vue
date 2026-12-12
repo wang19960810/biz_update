@@ -23,6 +23,9 @@ const prodSearchMenuName = ref<string>('')
 const activeMenuCode = ref<string>('')
 const currentMenuName = ref<string>('')
 
+// 左侧菜单环境：切换后左侧列表在测试 / 正式菜单之间切换
+const leftMenuEnv = ref<'test' | 'prod'>('prod')
+
 // 接口加载状态
 const menuDataLoading = ref(false)
 const pageConfigLoading = ref(false)
@@ -82,47 +85,42 @@ const filterMenuTree = (menus: MenuItem[], keyword: string): MenuItem[] => {
   }, [])
 }
 
-// 左侧菜单树、右侧页面配置列表，以及当前勾选项编码展示
-const prodMenuList = computed(() => filterMenuTree(menuStore.menuListPro, prodSearchMenuName.value))
+// 左侧菜单树：数据源随测试 / 正式切换，右侧页面配置列表与当前勾选项编码展示
+const leftMenuSource = computed(() =>
+  leftMenuEnv.value === 'test' ? menuStore.menuListDataTest : menuStore.menuListPro
+)
+const prodMenuList = computed(() => filterMenuTree(leftMenuSource.value, prodSearchMenuName.value))
 const pageConfigList = computed(() => pageConfigStore.pageOptionTest)
 const selectedPageConfigCodes = computed(() => selectedPageConfigs.value.map(item => item.functionCode))
 
 /**
- * 弹窗里的目标菜单候选：把正式环境菜单树扁平化，方便多选和关键字过滤。
+ * 迁移弹窗的目标菜单：跟左侧面板共用同一份环境（leftMenuEnv），
+ * 且保持与外部菜单一致的树状结构；搜索时复用 filterMenuTree，保留命中项的父级链路。
  */
-const flattenMenus = (menus: MenuItem[]): MenuItem[] => {
-  return menus.flatMap(menu => [menu, ...flattenMenus(menu.children || [])])
+const migrateMenuTree = computed(() => filterMenuTree(leftMenuSource.value, migrateMenuKeyword.value))
+
+/** 递归统计树中可见节点数，用于候选总数提示 */
+const countMenuNodes = (menus: MenuItem[]): number => {
+  return menus.reduce((sum, menu) => sum + 1 + countMenuNodes(menu.children || []), 0)
 }
 
-/** 弹窗表格一次最多渲染的菜单数，避免上千行 DOM 导致打开卡顿 */
-const MIGRATE_MENU_LIMIT = 200
+/** 过滤后候选菜单总数 */
+const migrateMenuTotal = computed(() => countMenuNodes(migrateMenuTree.value))
 
-/** 扁平结果只依赖菜单树，关键字变化时不再重复递归整棵树 */
-const flatProdMenus = computed(() => flattenMenus(menuStore.menuListPro))
 
-/** 按关键字过滤后的全部候选（用于展示总数） */
-const migrateMenuFiltered = computed(() => {
-  const keyword = normalizeKeyword(migrateMenuKeyword.value)
-  return keyword
-    ? flatProdMenus.value.filter(menu => menuMatchesKeyword(menu, keyword))
-    : flatProdMenus.value
-})
-
-/** 表格实际渲染的数据：只取前 N 条，其余通过搜索定位 */
-const migrateMenuList = computed(() => migrateMenuFiltered.value.slice(0, MIGRATE_MENU_LIMIT))
-
-/** 过滤后的候选总数，配合表格行数提示用户还有未展示的菜单 */
-const migrateMenuTotal = computed(() => migrateMenuFiltered.value.length)
-
-// 页面配置面板先读取正式环境菜单树，再从当前菜单编码查询测试环境页面配置并同步到正式环境
+// 页面配置面板按需加载测试 / 正式两个环境的菜单树，供左侧环境切换使用
 const ensureMenuData = async () => {
   if (!menuStore.menuListPro.length) {
     menuStore.menuListPro = await menuStore.fetchMenu('prod')
   }
+
+  if (!menuStore.menuListDataTest.length) {
+    menuStore.menuListDataTest = await menuStore.fetchMenu('test')
+  }
 }
 
 const loadMenuDataIfNeeded = async () => {
-  if (menuStore.menuListPro.length || menuDataLoading.value) {
+  if ((menuStore.menuListPro.length && menuStore.menuListDataTest.length) || menuDataLoading.value) {
     return
   }
 
@@ -185,6 +183,23 @@ const handleMenuRowClick = (row: MenuItem) => {
   void loadPageConfigsByMenu(row)
 }
 
+// 切换左侧菜单环境：清空当前选择和配置缓存，避免测试 / 正式数据混用
+const switchLeftMenuEnv = (env: 'test' | 'prod') => {
+  if (leftMenuEnv.value === env) {
+    return
+  }
+
+  leftMenuEnv.value = env
+  prodSearchMenuName.value = ''
+  pageConfigRequestVersion++
+  activeMenuCode.value = ''
+  currentMenuName.value = ''
+  menuStore.selectedMenuTest = []
+  pageConfigStore.pageOptionTest = []
+  clearPageConfigState()
+  ElMessage.info(`已切换到${env === 'test' ? '测试' : '正式'}环境菜单`)
+}
+
 // 页面配置表格勾选变化时，同步更新当前待同步列表
 const handlePageConfigSelectionChange = (value: PageConfig[]) => {
   selectedPageConfigs.value = JSON.parse(JSON.stringify(value))
@@ -240,45 +255,78 @@ const syncSelectedPageConfigs = async () => {
 }
 
 /**
- * 把一组源页面配置写入指定目标菜单（正式环境）。
+ * 构造 functionsub 迁移请求体：只保留接口必需的字段。
+ * 编辑（目标已存在同编码配置）时额外带上目标记录的 id 用于定位。
+ */
+const buildMigratePageConfigBody = (source: PageConfig, parentCode: string, id?: string) => {
+  const body: Record<string, unknown> = {
+    apiUrl: source.apiUrl,
+    apiUrlRequestMapping: source.apiUrlRequestMapping,
+    configSource: source.configSource,
+    configSourceName: source.configSourceName,
+    functionCode: source.functionCode,
+    functionName: source.functionName,
+    functionType: source.functionType,
+    parentCode,
+    remark: source.remark,
+    systemOfConfigSource: source.systemOfConfigSource
+  }
+
+  if (id) {
+    body.id = id
+  }
+
+  return body
+}
+
+/**
+ * 把一组源页面配置写入指定目标菜单（测试环境，与复制菜单一致）。
  *
  * 处理规则：
- * 1. 查询目标菜单在正式环境已有的配置，按 functionCode 判断是新增还是更新；
+ * 1. 查询目标菜单在测试环境已有的配置，按 functionCode 判断是新增还是更新；
  * 2. 目标已存在同编码配置时带上目标 id 走 PATCH，否则删除 id 走 POST；
- * 3. 基础配置写入目标菜单后，再从“源菜单测试环境”查字段明细，
- *    通过第三个参数把明细写入目标菜单，避免查不到源明细或写错父级。
+ * 3. 请求体只提交接口必需的字段，编辑时额外带 id；
+ * 4. 基础配置写入目标菜单后，再从“源菜单测试环境”查字段明细，
+ *    指定写入测试环境和目标菜单，避免查不到源明细或写错父级。
  *
  * @param targetMenu 迁移目标菜单
  * @param sourceConfigs 右侧已勾选的源页面配置（来自测试环境）
  */
 const syncConfigsToTargetMenu = async (targetMenu: MenuItem, sourceConfigs: PageConfig[]) => {
-  const prodResult = await pageConfigStore.getMenuPageOptionByEnv(targetMenu, 'prod')
-  const prodRecords: PageConfig[] = prodResult?.data?.result?.records || []
+  const targetResult = await pageConfigStore.getMenuPageOptionByEnv(targetMenu, 'test')
+  const targetRecords: PageConfig[] = targetResult?.data?.result?.records || []
 
   // 逐个配置串行处理，保证目标菜单的配置和字段明细一一对应
   for (const sourceConfig of sourceConfigs) {
-    // 写入正式环境的配置使用目标菜单编码和名称
+    // 写入测试环境的配置使用目标菜单编码和名称
     const writeTarget: PageConfig = {
       ...sourceConfig,
       parentCode: targetMenu.code,
       parentName: targetMenu.comment
     }
 
-    const matched = prodRecords.find((item: PageConfig) => item.functionCode === sourceConfig.functionCode)
+    const matched = targetRecords.find((item: PageConfig) => item.functionCode === sourceConfig.functionCode)
     if (matched?.id) {
       writeTarget.id = matched.id
     } else {
       delete writeTarget.id
     }
 
-    await pageConfigStore.startUpdatePageConfig(writeTarget)
-    // 明细查询仍用源配置；第三个参数指定写入目标，内部会把明细 parentCode 改为目标菜单编码
-    await pageConfigStore.getPageConfigOption(sourceConfig, true, writeTarget)
+    // 基础配置只提交接口必需的字段；编辑时带上目标 id；写入测试环境
+    const migrateBody = buildMigratePageConfigBody(sourceConfig, targetMenu.code, matched?.id)
+    await pageConfigStore.startUpdatePageConfig(writeTarget, migrateBody, 'test')
+    // 明细查询仍用源配置；第三、四个参数指定写入目标和测试环境，内部会把明细 parentCode 改为目标菜单编码
+    await pageConfigStore.getPageConfigOption(sourceConfig, true, writeTarget, 'test')
   }
 }
 
-/** 打开迁移弹窗：先确保右侧已有勾选配置，避免迁移空列表 */
+/** 打开迁移弹窗：仅测试菜单可用，且右侧需先勾选配置 */
 const openMigrateDialog = () => {
+  if (leftMenuEnv.value !== 'test') {
+    ElMessage.info('仅测试菜单支持迁移配置')
+    return
+  }
+
   if (!selectedPageConfigs.value.length) {
     ElMessage.info('请先在右侧勾选需要迁移的页面配置')
     return
@@ -299,6 +347,12 @@ const handleMigrateMenuSelectionChange = (value: MenuItem[]) => {
  * 目标菜单已存在同编码配置时同步覆盖，否则新增。
  */
 const migrateSelectedConfigs = async () => {
+  if (leftMenuEnv.value !== 'test') {
+    ElMessage.info('仅测试菜单支持迁移配置')
+    migrateDialogVisible.value = false
+    return
+  }
+
   if (!selectedMigrateMenus.value.length) {
     ElMessage.info('请选择至少一个目标菜单')
     return
@@ -315,7 +369,7 @@ const migrateSelectedConfigs = async () => {
     ElMessage.success(`已迁移 ${sourceConfigs.length} 个页面配置到 ${selectedMigrateMenus.value.length} 个菜单`)
     migrateDialogVisible.value = false
 
-    // 当前菜单若也是目标之一，重新加载右侧列表以刷新正式环境状态
+    // 当前菜单若也是目标之一，重新加载右侧列表以刷新测试环境状态
     const currentMenu = menuStore.selectedMenuTest[0]
     if (currentMenu && selectedMigrateMenus.value.some(menu => menu.code === currentMenu.code)) {
       await loadPageConfigsByMenu(currentMenu)
@@ -421,6 +475,27 @@ onBeforeUnmount(() => {
     <div class="workspace-body">
       <div class="menu-content">
         <div class="left-content">
+          <!-- 测试 / 正式菜单列表切换 -->
+          <div class="menu-env-switch">
+            <span class="env-switch-indicator" :class="{ 'is-prod': leftMenuEnv === 'prod' }" />
+            <button
+              type="button"
+              class="env-switch-button"
+              :class="{ 'is-active': leftMenuEnv === 'test' }"
+              @click="switchLeftMenuEnv('test')"
+            >
+              测试菜单
+            </button>
+            <button
+              type="button"
+              class="env-switch-button"
+              :class="{ 'is-active': leftMenuEnv === 'prod' }"
+              @click="switchLeftMenuEnv('prod')"
+            >
+              正式菜单
+            </button>
+          </div>
+
           <div class="search-box">
             <el-input
               v-model="prodSearchMenuName"
@@ -431,34 +506,38 @@ onBeforeUnmount(() => {
             />
           </div>
 
-          <!-- 正式环境菜单树：点击菜单后加载该菜单下的测试页面配置 -->
-          <div v-if="showMenuTableSkeleton" class="table-skeleton" aria-hidden="true">
-            <div v-for="item in 7" :key="`menu-skeleton-${item}`" class="skeleton-row menu-skeleton-row">
-              <div class="skeleton-block skeleton-cell medium"></div>
-              <div class="skeleton-block skeleton-cell medium"></div>
-              <div class="skeleton-block skeleton-cell short"></div>
-            </div>
-          </div>
+          <!-- 菜单树：点击后加载该菜单下的测试页面配置；切换环境时淡入过渡 -->
+          <Transition name="menu-list-fade" mode="out-in">
+            <div :key="leftMenuEnv" class="menu-list-pane">
+              <div v-if="showMenuTableSkeleton" class="table-skeleton" aria-hidden="true">
+                <div v-for="item in 7" :key="`menu-skeleton-${item}`" class="skeleton-row menu-skeleton-row">
+                  <div class="skeleton-block skeleton-cell medium"></div>
+                  <div class="skeleton-block skeleton-cell medium"></div>
+                  <div class="skeleton-block skeleton-cell short"></div>
+                </div>
+              </div>
 
-          <el-table
-            v-else
-            :data="prodMenuList"
-            :tree-props="{ checkStrictly: false }"
-            row-key="id"
-            :default-expand-all="Boolean(prodSearchMenuName)"
-            :empty-text="prodSearchMenuName ? '暂无匹配菜单' : '暂无数据'"
-            highlight-current-row
-            :current-row-key="activeMenuCode"
-            @row-click="handleMenuRowClick"
-          >
-            <el-table-column prop="comment" label="菜单名称" />
-            <el-table-column prop="code" label="菜单编码" />
-            <el-table-column prop="tstatus" label="启禁用" width="100">
-              <template #default="scope">
-                {{ scope.row.tstatus === 1 ? "启用" : "禁用" }}
-              </template>
-            </el-table-column>
-          </el-table>
+              <el-table
+                v-else
+                :data="prodMenuList"
+                :tree-props="{ checkStrictly: false }"
+                row-key="id"
+                :default-expand-all="Boolean(prodSearchMenuName)"
+                :empty-text="prodSearchMenuName ? '暂无匹配菜单' : '暂无数据'"
+                highlight-current-row
+                :current-row-key="activeMenuCode"
+                @row-click="handleMenuRowClick"
+              >
+                <el-table-column prop="comment" label="菜单名称" />
+                <el-table-column prop="code" label="菜单编码" />
+                <el-table-column prop="tstatus" label="启禁用" width="100">
+                  <template #default="scope">
+                    {{ scope.row.tstatus === 1 ? "启用" : "禁用" }}
+                  </template>
+                </el-table-column>
+              </el-table>
+            </div>
+          </Transition>
         </div>
 
         <div class="right-content">
@@ -468,8 +547,9 @@ onBeforeUnmount(() => {
               <strong>{{ currentMenuName || '未选择菜单' }}</strong>
             </div>
             <div class="summary-actions">
-              <!-- 迁移配置：把右侧已选配置逐个迁移到弹窗中多选的目标菜单 -->
+              <!-- 迁移配置：仅测试菜单下可用，把右侧已选配置逐个迁移到弹窗中多选的目标菜单 -->
               <el-button
+                v-if="leftMenuEnv === 'test'"
                 class="migrate-config-button"
                 link
                 type="danger"
@@ -538,7 +618,7 @@ onBeforeUnmount(() => {
       class="migrate-config-dialog"
     >
       <p class="migrate-intro">
-        将右侧已选的 <strong>{{ selectedPageConfigs.length }}</strong> 个页面配置，按顺序迁移到下方勾选的菜单。
+        将右侧已选的 <strong>{{ selectedPageConfigs.length }}</strong> 个页面配置，按顺序迁移到下方勾选的菜单（写入测试环境）。
         目标菜单已存在同功能编码配置时执行同步，否则新增。
       </p>
 
@@ -550,8 +630,10 @@ onBeforeUnmount(() => {
       />
 
       <el-table
-        :data="migrateMenuList"
-        row-key="code"
+        :data="migrateMenuTree"
+        :tree-props="{ checkStrictly: false }"
+        row-key="id"
+        :default-expand-all="Boolean(migrateMenuKeyword)"
         height="360px"
         :empty-text="migrateMenuKeyword ? '暂无匹配菜单' : '暂无菜单'"
         @selection-change="handleMigrateMenuSelectionChange"
@@ -567,9 +649,8 @@ onBeforeUnmount(() => {
       </el-table>
 
       <p class="migrate-hint">
-        共 {{ migrateMenuTotal }} 个候选菜单，当前显示 {{ migrateMenuList.length }} 个；
+        当前{{ leftMenuEnv === 'test' ? '测试' : '正式' }}环境共 {{ migrateMenuTotal }} 个候选菜单；
         已选 {{ selectedMigrateMenus.length }} 个目标菜单，将逐个执行迁移。
-        <span v-if="migrateMenuTotal > migrateMenuList.length">未列出的菜单请通过上方搜索定位。</span>
       </p>
 
       <template #footer>
@@ -698,16 +779,93 @@ onBeforeUnmount(() => {
   white-space: nowrap;
 }
 
-.workspace-body .left-content::before {
-  content: "PROD MENU";
-  color: #0f766e;
-  background: rgba(20, 184, 166, 0.12);
-}
-
 .workspace-body .right-content::before {
   content: "TEST PAGE CONFIG";
   color: #b45309;
   background: rgba(245, 158, 11, 0.12);
+}
+
+/* 左侧测试 / 正式菜单切换控件，替代原 PROD MENU 徽章 */
+.workspace-body .menu-env-switch {
+  position: absolute;
+  top: 14px;
+  left: 18px;
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(20, 184, 166, 0.1);
+}
+
+/* 滑动指示块：跟随当前环境平滑移动，切换一目了然 */
+.workspace-body .env-switch-indicator {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: calc(50% - 6px);
+  height: 30px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(15, 118, 110, 0.16);
+  z-index: 0;
+  transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.workspace-body .env-switch-indicator.is-prod {
+  transform: translateX(calc(100% + 4px));
+}
+
+.workspace-body .env-switch-button {
+  position: relative;
+  z-index: 1;
+  min-width: 84px;
+  height: 30px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: #0f766e;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: color 0.2s ease, opacity 0.2s ease;
+}
+
+.workspace-body .env-switch-button:not(.is-active) {
+  opacity: 0.62;
+}
+
+.workspace-body .env-switch-button:hover {
+  opacity: 1;
+}
+
+.workspace-body .env-switch-button.is-active {
+  color: #0f766e;
+}
+
+/* 菜单列表容器：切换环境时做水平淡入淡出 */
+.workspace-body .menu-list-pane {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.menu-list-fade-enter-active,
+.menu-list-fade-leave-active {
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+
+.menu-list-fade-enter-from {
+  opacity: 0;
+  transform: translateX(14px);
+}
+
+.menu-list-fade-leave-to {
+  opacity: 0;
+  transform: translateX(-14px);
 }
 
 .workspace-body .search-box {

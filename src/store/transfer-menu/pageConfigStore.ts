@@ -208,10 +208,11 @@ export const usePageConfigStore = defineStore('config', {
         /**
          * 获取页面配置字段明细。
          * @param pageConfigBase 查询用的源配置（测试环境按它的 functionCode + parentCode 查明细）
-         * @param update 是否直接把明细同步到正式环境
-         * @param writeTarget 写入正式环境时使用的目标配置；迁移场景与查询源不同，默认与源一致
+         * @param update 是否直接把明细同步到目标环境
+         * @param writeTarget 写入目标环境时使用的目标配置；迁移场景与查询源不同，默认与源一致
+         * @param writeEnv 明细写入环境；默认正式环境，迁移场景传测试环境
          */
-        async getPageConfigOption(pageConfigBase: PageConfig, update?: boolean, writeTarget: PageConfig = pageConfigBase) {
+        async getPageConfigOption(pageConfigBase: PageConfig, update?: boolean, writeTarget: PageConfig = pageConfigBase, writeEnv: 'test' | 'prod' = 'prod') {
             const dictCodeStore = useDictCodeStore()
             const sendRequest = async (env: 'test' | 'prod') => {
                 const {Jwt, url} = useServeStore().getServeDetails(env);
@@ -237,21 +238,23 @@ export const usePageConfigStore = defineStore('config', {
                 })
             }
             if (update) {
-                return await this.startUpdatePageConfigOption(res.data.result, writeTarget)
+                return await this.startUpdatePageConfigOption(res.data.result, writeTarget, writeEnv)
             }
         },
 
 
         /**
-         * 开始同步页面配置详情到正式环境。
+         * 开始同步页面配置详情到目标环境。
          * @param pageConfigDetail 从测试环境查出的字段明细
          * @param pageConfigBase 写入目标配置；迁移场景为“目标菜单下的配置”，其 parentCode 会被写入每条明细
+         * @param env 写入环境；默认正式环境，迁移场景传测试环境
          */
-        async startUpdatePageConfigOption(pageConfigDetail: PageConfigDetail[], pageConfigBase: PageConfig) {
+        async startUpdatePageConfigOption(pageConfigDetail: PageConfigDetail[], pageConfigBase: PageConfig, env: 'test' | 'prod' = 'prod') {
             if (!pageConfigDetail.length) {
                 return;
             }
-            const {Jwt, url} = useServeStore().getServeDetails('prod');
+            const envLabel = env === 'test' ? '测试环境' : '正式环境'
+            const {Jwt, url} = useServeStore().getServeDetails(env);
             const headers = {Jwt}
             // 明细是从源菜单的测试环境查出来的；迁移到目标菜单时，要把明细的 parentCode
             // 改写成目标菜单编码。原有“当前菜单同步”源和目标相同，此改写对旧流程无影响。
@@ -265,25 +268,28 @@ export const usePageConfigStore = defineStore('config', {
                 parentCode: pageConfigBase.parentCode,
                 mdmColumnConfigVos: detailPayload
             }
-            console.log(`页面配置详情  ====>  同步到正式环境 ====> ${pageConfigBase.parentName} ====> ${pageConfigBase.functionName}(${pageConfigBase.functionCode})  ====> 开始`)
-            const errorMessage = `页面配置详情 ====> 同步到正式环境 ====> ${pageConfigBase.parentName} ====> ${pageConfigBase.functionName}(${pageConfigBase.functionCode})  ====> 失败`
+            console.log(`页面配置详情  ====>  同步到${envLabel} ====> ${pageConfigBase.parentName} ====> ${pageConfigBase.functionName}(${pageConfigBase.functionCode})  ====> 开始`)
+            const errorMessage = `页面配置详情 ====> 同步到${envLabel} ====> ${pageConfigBase.parentName} ====> ${pageConfigBase.functionName}(${pageConfigBase.functionCode})  ====> 失败`
             const res = await safeAwait(instance.post(`${url}/crm-mdm/v1/table/columnConfig/createByColumnConfigBatchCreateDto`, params, {headers}), errorMessage)
-            console.log(`页面配置详情 ====> 同步到正式环境 ====> ${pageConfigBase.parentName} ====> ${pageConfigBase.functionName}(${pageConfigBase.functionCode})  ====> 结束`)
+            console.log(`页面配置详情 ====> 同步到${envLabel} ====> ${pageConfigBase.parentName} ====> ${pageConfigBase.functionName}(${pageConfigBase.functionCode})  ====> 结束`)
             return res
         },
 
         /**
-         * 开始同步 页面配置基础信息 到正式环境
-         * @param pageConfig
+         * 开始同步 页面配置基础信息 到目标环境
+         * @param pageConfig 用于判断新增 / 编辑（依据 id）以及日志展示
+         * @param body 实际请求体；迁移场景只传接口必需的字段，不传时整对象提交
+         * @param env 写入环境；默认正式环境，迁移场景传测试环境
          */
-        async startUpdatePageConfig(pageConfig: PageConfig) {
-            const {Jwt, url} = useServeStore().getServeDetails('prod');
+        async startUpdatePageConfig(pageConfig: PageConfig, body?: Record<string, unknown>, env: 'test' | 'prod' = 'prod') {
+            const envLabel = env === 'test' ? '测试环境' : '正式环境'
+            const {Jwt, url} = useServeStore().getServeDetails(env);
             const headers = {Jwt}
             const methods = pageConfig.id ? 'patch' : 'post'
-            const errorMessage = `开始同步到 正式环境 页面配置 ===> ${pageConfig.parentName} ===> ${pageConfig.functionName}(${pageConfig.functionCode}) ===> 失败`
-            console.log(`开始同步到 正式环境 页面配置 ===> ${pageConfig.parentName} ===> ${pageConfig.functionName}(${pageConfig.functionCode}) ===> 开始`)
-            await safeAwait(instance[methods](`${url}/crm-mdm/v1/table/functionsub`, pageConfig, {headers}), errorMessage)
-            console.log(`开始同步到 正式环境 页面配置 ===> ${pageConfig.parentName} ===> ${pageConfig.functionName}(${pageConfig.functionCode}) ===> 结束`)
+            const errorMessage = `开始同步到 ${envLabel} 页面配置 ===> ${pageConfig.parentName} ===> ${pageConfig.functionName}(${pageConfig.functionCode}) ===> 失败`
+            console.log(`开始同步到 ${envLabel} 页面配置 ===> ${pageConfig.parentName} ===> ${pageConfig.functionName}(${pageConfig.functionCode}) ===> 开始`)
+            await safeAwait(instance[methods](`${url}/crm-mdm/v1/table/functionsub`, body ?? pageConfig, {headers}), errorMessage)
+            console.log(`开始同步到 ${envLabel} 页面配置 ===> ${pageConfig.parentName} ===> ${pageConfig.functionName}(${pageConfig.functionCode}) ===> 结束`)
         },
 
     },
